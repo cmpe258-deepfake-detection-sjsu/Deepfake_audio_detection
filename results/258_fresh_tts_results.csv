@@ -1,0 +1,9 @@
+detector,metric,value,lo,hi
+AASIST,EER %,33.0,28.33,38.83
+AASIST,genuine rejected %,51.67,41.0,62.34
+AASIST,fakes accepted %,18.0,10.67,26.0
+AASIST,pairs fake below its real %,77.33,69.67,84.67
+XLS-R,EER %,21.0,16.17,27.0
+XLS-R,genuine rejected %,1.0,0.0,2.0
+XLS-R,fakes accepted %,93.33,89.99,96.67
+XLS-R,pairs fake below its real %,90.33,84.0,96.0

@@ -209,11 +209,17 @@ A difference is claimed only when a paired bootstrap on that difference supports
 | VAD trimming and rescoring, AASIST | Shriya | Done — 5,000 source utterances, four codecs plus uncoded |
 | VAD rescoring, XLS-R | Zahira | Done — same 93-original exclusion across all five conditions |
 | VAD paired bootstrap and boundary-matched control | Smitha | Done — both detectors; per-condition VAD boundaries found and controlled for |
-| Per-slice calibration and risk–coverage | Zahira | Done — per-slice selective prediction for both detectors; AASIST temperature fit has no finite optimum, so no calibrated AASIST probabilities are claimed |
-| DFADD folded into the main table | Smitha | Done for AASIST — per generator, utterance-bootstrap intervals; XLS-R not run (no DFADD score file) |
+| Per-slice calibration and risk–coverage | Zahira | Done — per-slice selective prediction for both detectors; AASIST temperature fit has no finite optimum, so no calibrated AASIST probabilities are claimed. In `258_per_model_slice_selective.tsv` the XLS-R rows decide at probability 0.5 (score 0) and the AASIST rows at the dev EER point (7.528), so the two are not at the same kind of operating point |
+| DFADD folded into the main table | Smitha | Done for AASIST — per generator, utterance-bootstrap intervals |
+| XLS-R scored on DFADD, plus AASIST per-slice abstention | Zahira | Done (PR #6) — see *Results so far* |
 | Random-score control | Smitha | Done — at chance on every slice |
-| Silence-only control | Shriya | Not started |
-| Rates at a fixed dev-selected threshold | Smitha | Done — both detectors, every codec and attack slice, DFADD for AASIST |
+| Silence-only control | Shriya | Done (PR #8) — `controls/shriya_258_vad_control.ipynb` |
+| Rates at a fixed dev-selected threshold | Smitha | Done — both detectors, every codec and attack slice, DFADD for both |
+| CPU latency and memory | Smitha | Done — `eval/latency_memory.py` |
+| Fresh F5-TTS test set (matched to LibriTTS) | Shriya, Smitha | Done — AASIST by Shriya, XLS-R by Smitha |
+| C07 mitigation (codec-augmented heads, recalibration) | Smitha | Done |
+| Diagnosis to fix (speaker-referenced scoring, fusion) | Smitha | Done |
+| Newer encoder (WavLM Large) and per-layer probes | Smitha | Done |
 
 ## Results so far
 
@@ -234,9 +240,59 @@ Both are paired degradations with intervals on the difference. Adversarial post-
 
 **The codec effect survives the VAD control on both detectors.** On the boundary-matched subset every difference-in-differences interval spans zero. The two XLS-R conditions that appeared to change on the unmatched comparison were an artefact of the VAD cutting about 200 ms more from the 8 kHz files than from their uncoded sources; see *Control: leading and trailing silence*. Attack slices are likewise restricted to uncoded examples, because pooling codec conditions into a generator slice moves A19's AUC anywhere from 0.23 to 0.52 depending on the mix.
 
-**DFADD: AASIST's error is mostly rejected real speech.** Pooled EER on the five DFADD generators is 7.81% [6.86, 8.77], from 0.37% (NaturalSpeech2) to 12.99% (StyleTTS2); no generator is inverted. At the ASVspoof 5 dev threshold AASIST rejects 19.74% of VCTK bona fide speech and accepts 1.67% of the fakes. The test split has two speakers, so intervals resample utterances and understate speaker variation, and the audio is clean and uncoded. XLS-R was not scored on DFADD. Reproduce with `eval/dfadd_fold.py` → `results/258_dfadd_table.csv`.
+**DFADD: AASIST's error is mostly rejected real speech.** Pooled EER on the five DFADD generators is 7.81% [6.86, 8.77], from 0.37% (NaturalSpeech2) to 12.99% (StyleTTS2); no generator is inverted. At the ASVspoof 5 dev threshold AASIST rejects 19.74% of VCTK bona fide speech and accepts 1.67% of the fakes. The test split has two speakers, so intervals resample utterances and understate speaker variation, and the audio is clean and uncoded. Reproduce with `eval/dfadd_fold.py` → `results/258_dfadd_table.csv`.
+
+**DFADD: XLS-R ranks almost perfectly but accepts most fakes at its dev threshold.** Pooled EER is 1.33% (per generator 0.00–1.84%), yet at the dev EER threshold (1.1714) it accepts 66.5% of the fakes and rejects no real speech; at probability 0.5 the pooled error is 57.1%. The ranking transfers to DFADD; the threshold does not. Scores: `results/258_xlsr_dfadd.tsv`.
 
 **Independent agreement on the codec ordering.** Dao et al. (Odyssey 2026) report C04 and C07 as the two worst conditions for a different SSL system, with C07 worse than C04 — the same ordering. Their analysis is pooled per-condition EER, not the paired class-specific decomposition, so this is agreement on the ordering rather than a replication of our mechanism.
+
+## After the progress check (Nov 23 feedback)
+
+The feedback asked for a newer encoder or a C07 mitigation, plus a test set from recent TTS. We did both, and the test set. Every choice below was made on dev or on our own training audio; evaluation data was used once, for the reported numbers. The mitigation, encoder and layer experiments use a smaller recipe than the main detector (6,836 training clips, the same head, seeds 258–260) and 5,000 VAD-trimmed eval originals, each uncoded and as C07; that baseline matches Zahira's full head on these files (C07 EER 18.8% vs 18.6%).
+
+**Fresh F5-TTS set: both detectors fail, on opposite sides.** 300 F5-TTS clips, each matched to a real LibriTTS clip of the same speaker and sentence (20 speakers). Thresholds fixed on ASVspoof 5 dev; 95% speaker-bootstrap intervals.
+
+| F5-TTS vs LibriTTS | AASIST | XLS-R |
+|---|---|---|
+| EER | 33.0 [28.3, 38.8] | 21.0 [16.2, 27.0] |
+| Real speech rejected | 51.7 [41.0, 62.3] | 1.0 [0.0, 2.0] |
+| Fakes accepted | 18.0 [10.7, 26.0] | 93.3 [90.0, 96.7] |
+| Fake scored below its own real clip | 77.3 | 90.3 |
+
+The real half comes from a different corpus than ASVspoof 5, so part of AASIST's failure is a shift in real speech rather than the generator. Audio is not in this repo (F5-TTS licence). Reproduce with `eval/fresh_tts_xlsr.py` → `results/258_xlsr_fresh_tts.tsv`, `results/258_fresh_tts_results.csv`.
+
+**C07 mitigation: codec augmentation trades errors and does not improve separation.** Heads trained with half of their clips compressed (settings drawn from the published C07 ranges; per-file settings in `results/258_c07_codec_settings.csv`).
+
+| EER % | Uncoded | C07 |
+|---|---|---|
+| Baseline (clean only) | 2.96 | 18.76 |
+| MP3 only | 2.84 | 18.76 |
+| Encodec only | 13.08 | 20.52 |
+| MP3 then Encodec | 12.76 | 20.64 |
+
+MP3 changes nothing; Encodec reproduces the whole effect. At their thresholds the augmented heads cut C07 false rejections from 49.5% to 12–16% but raise fakes accepted on uncoded audio from 4.7% to 37–41%; recalibrating the baseline's threshold gives the same trade (19.7% / 35.2%). Reproduce with `eval/c07_mitigation.py` → `results/258_c07_mitigation_*`.
+
+**Diagnosis to fix: recalibration works only where the ranking survived.** Speaker-referenced scoring subtracts the mean score of 5 genuine enrolment clips of the same speaker (enrolment clips, their coded copies and, on F5-TTS, the paired fake are removed from testing). On DFADD, where EER is low but errors at the threshold are high, XLS-R's fakes accepted fall from 66.5% to 21.7% (11.9% fused with AASIST), with no real speech rejected; DFADD has two real speakers, so this is closer to a recording-setting reference. On C07 and F5-TTS, where EER itself is high, it barely helps (F5-TTS fakes accepted 93.5% → 84.5%). Fusing the detectors with weights fitted on dev (11.15 for XLS-R vs 1.81 for AASIST, z-scored) mostly copies XLS-R and raises A18 fakes accepted from 4.6% to 13.8%. Reproduce with `eval/diagnosis_to_fix.py` → `results/258_fix_*`.
+
+**Per-layer probes: a dev-chosen middle layer of XLS-R beats the full head on every test set.** A logistic-regression probe per layer, trained on the same training clips, the layer chosen by EER on a dev sample (2,000 real, 2,000 fake across A09–A16, which are unseen in training), threshold at the dev EER point, eval used once.
+
+| EER % | Uncoded | C07 | DFADD | F5-TTS |
+|---|---|---|---|---|
+| XLS-R full head (same recipe) | 2.92 | 18.76 | 2.77 | 34.67 |
+| XLS-R layer 12 (dev-chosen) | 1.04 | 13.08 | 1.33 | 23.33 |
+| XLS-R top 5 dev layers | 0.92 | 13.44 | 1.06 | 19.33 |
+
+At the dev threshold the probe still rejects about half of real C07 speech, so better separation does not remove the need to recalibrate. Choosing layers on our own validation clips failed (3–5% EER on almost every layer, because their attacks match training), which is why selection uses dev. Reproduce with `eval/encoder_compare.py` (Part 6) → `results/258_layer_dev_*`, and `eval/layer_probe.py` → `results/258_layer_probe.*`.
+
+**A newer encoder is not a fix by itself.** WavLM Large with the same recipe, against XLS-R, EER change in points (WavLM minus XLS-R, 95% bootstrap): uncoded +4.04 [+3.18, +4.82], C07 −3.36 [−4.16, −2.36], DFADD +0.12 [−0.65, +0.91], F5-TTS +31.00 [+26.49, +35.19]. WavLM's F5-TTS EER is 65.7%, below chance. Its most compression-robust layers are the top ones (19–24), not the middle, so where to look depends on the encoder. Reproduce with `eval/encoder_compare.py` → `results/258_encoder_compare_*`.
+
+**Abstention does not rescue the hard shifts.** On C07 at 80% coverage XLS-R keeps 41% of the real clips and rejects 64% of those, against 44% with no abstention: it is confidently wrong on compressed real speech. On DFADD, 71.5% of fakes are accepted at both full and 80% coverage (from `results/258_per_model_slice_selective.tsv` and `results/258_xlsr_dfadd_selective.tsv`).
+
+**Deployment cost.** On one CPU thread, a 4 s clip takes 1.07 s with AASIST (0.3 M parameters, 1.2 MB) and 2.61 s with XLS-R plus head (316 M parameters, 1.2 GB). Reproduce with `eval/latency_memory.py` → `results/258_latency_memory.csv`.
+
+**Not run:** fine-tuning the encoder with codec augmentation, which is what these results point to; a second fresh generator (CosyVoice 2, in progress); speaker references on a many-speaker corpus.
+
+Repo file names: result files from these runs are saved on Drive under the names the scripts write and renamed here with the `258_` prefix (for example `c07_mitigation_results_b6000_eall.csv` → `results/258_c07_mitigation_errors.csv`).
 
 ## Team Task Split
 
@@ -244,7 +300,7 @@ Both are paired degradations with intervals on the difference. Adversarial post-
 |---|---|
 | Shriya Chockalingam | Dataset pipeline and preprocessing; AASIST scoring from the released checkpoint; DFADD and VCTK preparation; audio-dependent controls |
 | Zahira Ghazali | SSL detector (frozen XLS-R + lightweight head); calibration and selective prediction; ECE, reliability diagrams, and risk–coverage analysis; layer probes and backbone sensitivity if time allows |
-| Smitha Soman | Shift-decomposition evaluation harness (protocol parsing, slice construction, codec and adversarial pairing, speaker-level bootstrap, all results tables and figures); DFADD cross-dataset evaluation; control experiments; INT8 quantization and latency benchmarking; demo application and video |
+| Smitha Soman | Shift-decomposition evaluation harness (protocol parsing, slice construction, codec and adversarial pairing, speaker-level bootstrap, all results tables and figures); DFADD cross-dataset evaluation; control experiments; INT8 quantization and latency benchmarking; demo video (`demo/`) |
 
 All three share the final report and presentation. We meet weekly to keep splits, seeds, and crop logic identical across runs.
 

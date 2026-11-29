@@ -1,0 +1,65 @@
+test,head,threshold,metric,rate,lo,hi
+eval uncoded,XLS-R | clean only,clean-val,real rejected,1.32,0.8491624663585805,1.9006798781813155
+eval uncoded,XLS-R | clean only,clean-val,fakes accepted,4.64,3.8328574286075066,5.463279843752899
+eval uncoded,XLS-R | clean only,recalibrated,real rejected,0.0,0.0,0.0
+eval uncoded,XLS-R | clean only,recalibrated,fakes accepted,35.4,33.48262118126273,37.30613181892671
+eval uncoded,XLS-R | aug MP3+Encodec,clean-val,real rejected,0.64,0.3224279443383865,1.0031702898550725
+eval uncoded,XLS-R | aug MP3+Encodec,clean-val,fakes accepted,39.08,37.19280179384507,40.99503819828529
+eval uncoded,XLS-R | aug MP3+Encodec,recalibrated,real rejected,0.4,0.12335272915495393,0.7129706519039
+eval uncoded,XLS-R | aug MP3+Encodec,recalibrated,fakes accepted,42.28,40.11934009360374,44.187209278809206
+eval uncoded,WavLM | clean only,clean-val,real rejected,1.2,0.6666601332810662,1.827875279337505
+eval uncoded,WavLM | clean only,clean-val,fakes accepted,15.32,14.03480163923874,16.6467451565923
+eval uncoded,WavLM | clean only,recalibrated,real rejected,0.4,0.15612650207739212,0.6955335309462839
+eval uncoded,WavLM | clean only,recalibrated,fakes accepted,20.0,18.561660368467734,21.55537362910433
+eval uncoded,WavLM | aug MP3+Encodec,clean-val,real rejected,0.68,0.28569973814373,1.1900157722747964
+eval uncoded,WavLM | aug MP3+Encodec,clean-val,fakes accepted,31.8,30.08499191941545,33.50709093423709
+eval uncoded,WavLM | aug MP3+Encodec,recalibrated,real rejected,1.88,1.2631875594355761,2.62849303052145
+eval uncoded,WavLM | aug MP3+Encodec,recalibrated,fakes accepted,25.28,23.53588221879547,26.961922587373905
+eval C07,XLS-R | clean only,clean-val,real rejected,50.68,48.7216262003285,52.82671553839731
+eval C07,XLS-R | clean only,clean-val,fakes accepted,1.32,0.8602253325260918,1.8159510392441056
+eval C07,XLS-R | clean only,recalibrated,real rejected,20.04,18.415518507667546,21.735724142749838
+eval C07,XLS-R | clean only,recalibrated,fakes accepted,17.4,15.899138283085916,19.072556770688212
+eval C07,XLS-R | aug MP3+Encodec,clean-val,real rejected,14.96,13.552149655547206,16.506603163549542
+eval C07,XLS-R | aug MP3+Encodec,clean-val,fakes accepted,26.88,25.0933805671332,28.81111854167694
+eval C07,XLS-R | aug MP3+Encodec,recalibrated,real rejected,11.36,10.094366293507179,12.836042117930205
+eval C07,XLS-R | aug MP3+Encodec,recalibrated,fakes accepted,31.24,29.455709342503255,33.20624666397004
+eval C07,WavLM | clean only,clean-val,real rejected,20.6,18.97647725386632,22.41243747948322
+eval C07,WavLM | clean only,clean-val,fakes accepted,11.72,10.547809242130008,13.015294968312704
+eval C07,WavLM | clean only,recalibrated,real rejected,14.88,13.368050997912293,16.431276635750372
+eval C07,WavLM | clean only,recalibrated,fakes accepted,15.76,14.376312156069513,17.201480431752902
+eval C07,WavLM | aug MP3+Encodec,clean-val,real rejected,4.04,3.2232062691443675,5.00397220079479
+eval C07,WavLM | aug MP3+Encodec,clean-val,fakes accepted,32.96,30.946700621373317,34.949771946297346
+eval C07,WavLM | aug MP3+Encodec,recalibrated,real rejected,7.28,6.093761956505104,8.595498929527935
+eval C07,WavLM | aug MP3+Encodec,recalibrated,fakes accepted,26.56,24.659066627056283,28.422884667462462
+DFADD,XLS-R | clean only,clean-val,real rejected,0.0,0.0,0.0
+DFADD,XLS-R | clean only,clean-val,fakes accepted,71.13333333333334,69.8,72.46666666666667
+DFADD,XLS-R | clean only,recalibrated,real rejected,0.0,0.0,0.0
+DFADD,XLS-R | clean only,recalibrated,fakes accepted,90.4,90.33333333333333,90.46666666666667
+DFADD,XLS-R | aug MP3+Encodec,clean-val,real rejected,0.0,0.0,0.0
+DFADD,XLS-R | aug MP3+Encodec,clean-val,fakes accepted,75.16666666666667,73.93333333333334,76.4
+DFADD,XLS-R | aug MP3+Encodec,recalibrated,real rejected,0.0,0.0,0.0
+DFADD,XLS-R | aug MP3+Encodec,recalibrated,fakes accepted,77.83333333333333,76.93333333333334,78.73333333333333
+DFADD,WavLM | clean only,clean-val,real rejected,0.0,0.0,0.0
+DFADD,WavLM | clean only,clean-val,fakes accepted,77.43333333333334,77.33333333333333,77.53333333333333
+DFADD,WavLM | clean only,recalibrated,real rejected,0.0,0.0,0.0
+DFADD,WavLM | clean only,recalibrated,fakes accepted,81.03333333333333,80.66666666666667,81.4
+DFADD,WavLM | aug MP3+Encodec,clean-val,real rejected,0.0,0.0,0.0
+DFADD,WavLM | aug MP3+Encodec,clean-val,fakes accepted,79.86666666666666,78.86666666666666,80.86666666666666
+DFADD,WavLM | aug MP3+Encodec,recalibrated,real rejected,0.0,0.0,0.0
+DFADD,WavLM | aug MP3+Encodec,recalibrated,fakes accepted,75.53333333333333,74.26666666666667,76.8
+F5-TTS,XLS-R | clean only,clean-val,real rejected,1.0,0.0,2.6666666666666665
+F5-TTS,XLS-R | clean only,clean-val,fakes accepted,99.33333333333333,98.33333333333333,100.0
+F5-TTS,XLS-R | clean only,recalibrated,real rejected,0.0,0.0,0.0
+F5-TTS,XLS-R | clean only,recalibrated,fakes accepted,100.0,100.0,100.0
+F5-TTS,XLS-R | aug MP3+Encodec,clean-val,real rejected,0.0,0.0,0.0
+F5-TTS,XLS-R | aug MP3+Encodec,clean-val,fakes accepted,100.0,100.0,100.0
+F5-TTS,XLS-R | aug MP3+Encodec,recalibrated,real rejected,0.0,0.0,0.0
+F5-TTS,XLS-R | aug MP3+Encodec,recalibrated,fakes accepted,100.0,100.0,100.0
+F5-TTS,WavLM | clean only,clean-val,real rejected,0.6666666666666666,0.0,2.0
+F5-TTS,WavLM | clean only,clean-val,fakes accepted,100.0,100.0,100.0
+F5-TTS,WavLM | clean only,recalibrated,real rejected,0.0,0.0,0.0
+F5-TTS,WavLM | clean only,recalibrated,fakes accepted,100.0,100.0,100.0
+F5-TTS,WavLM | aug MP3+Encodec,clean-val,real rejected,0.0,0.0,0.0
+F5-TTS,WavLM | aug MP3+Encodec,clean-val,fakes accepted,100.0,100.0,100.0
+F5-TTS,WavLM | aug MP3+Encodec,recalibrated,real rejected,1.0,0.0,3.0
+F5-TTS,WavLM | aug MP3+Encodec,recalibrated,fakes accepted,100.0,100.0,100.0

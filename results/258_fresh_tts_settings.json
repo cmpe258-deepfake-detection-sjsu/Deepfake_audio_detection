@@ -1,0 +1,17 @@
+{
+  "thresholds": {
+    "AASIST": 7.527943,
+    "XLS-R": 1.1714
+  },
+  "xlsr_seeds": [
+    258,
+    259,
+    260
+  ],
+  "bootstrap": 2000,
+  "n": {
+    "bonafide": 300,
+    "spoof": 300
+  },
+  "speakers": 20
+}

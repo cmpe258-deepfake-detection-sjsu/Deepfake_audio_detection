@@ -1,0 +1,58 @@
+{
+  "train_tars": [
+    "flac_T_aa.tar"
+  ],
+  "max_bonafide": 6000,
+  "seeds": [
+    258,
+    259,
+    260
+  ],
+  "epochs": 10,
+  "batch": 256,
+  "p_coded": 0.5,
+  "eval_originals": null,
+  "size_tag": "b6000_eall",
+  "mp3_kbps": [
+    48,
+    56,
+    64,
+    80,
+    96,
+    112,
+    128,
+    144,
+    160
+  ],
+  "encodec_kbps": [
+    1.5,
+    3.0,
+    6.0,
+    12.0,
+    24.0
+  ],
+  "thresholds": {
+    "baseline (clean only)": 1.8091386556625366,
+    "aug MP3+Encodec": 1.0641112327575684,
+    "aug MP3 only": 2.101365327835083,
+    "aug Encodec only": 0.9513704776763916
+  },
+  "thresholds_recalibrated": {
+    "baseline (clean only)": -2.944221258163452,
+    "aug MP3+Encodec": 0.6031153202056885,
+    "aug MP3 only": -3.021014451980591,
+    "aug Encodec only": 0.4897961914539337
+  },
+  "val_eer": {
+    "baseline (clean only)": 0.0,
+    "aug MP3+Encodec": 0.0,
+    "aug MP3 only": 0.0,
+    "aug Encodec only": 0.0
+  },
+  "val_eer_recalibrated": {
+    "baseline (clean only)": 4.201377677322142,
+    "aug MP3+Encodec": 0.9338069099128161,
+    "aug MP3 only": 4.097621353998495,
+    "aug Encodec only": 0.9338069099128161
+  }
+}

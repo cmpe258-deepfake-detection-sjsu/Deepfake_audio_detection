@@ -1,0 +1,37 @@
+row,condition,metric,rate,lo,hi,n
+"reference: Zahira head (full train), dev threshold",uncoded,genuine_rejected_%,1.0,0.57,1.55,2495
+"reference: Zahira head (full train), dev threshold",uncoded,fakes_accepted_%,3.4,2.69,4.22,2412
+"reference: Zahira head (full train), dev threshold",C07,genuine_rejected_%,50.1,47.99,52.11,2495
+"reference: Zahira head (full train), dev threshold",C07,fakes_accepted_%,0.75,0.42,1.12,2412
+baseline (clean only) | clean-val threshold,uncoded,genuine_rejected_%,1.32,0.85,1.9,2500
+baseline (clean only) | clean-val threshold,uncoded,fakes_accepted_%,4.68,3.85,5.54,2500
+baseline (clean only) | clean-val threshold,C07,genuine_rejected_%,49.52,47.35,51.53,2500
+baseline (clean only) | clean-val threshold,C07,fakes_accepted_%,1.32,0.86,1.8,2500
+baseline (clean only) | recalibrated threshold,uncoded,genuine_rejected_%,0.0,0.0,0.0,2500
+baseline (clean only) | recalibrated threshold,uncoded,fakes_accepted_%,35.2,33.32,37.1,2500
+baseline (clean only) | recalibrated threshold,C07,genuine_rejected_%,19.72,18.0,21.37,2500
+baseline (clean only) | recalibrated threshold,C07,fakes_accepted_%,17.4,15.94,18.95,2500
+aug MP3+Encodec | clean-val threshold,uncoded,genuine_rejected_%,0.72,0.39,1.09,2500
+aug MP3+Encodec | clean-val threshold,uncoded,fakes_accepted_%,37.84,35.81,39.7,2500
+aug MP3+Encodec | clean-val threshold,C07,genuine_rejected_%,15.96,14.36,17.55,2500
+aug MP3+Encodec | clean-val threshold,C07,fakes_accepted_%,25.2,23.39,26.9,2500
+aug MP3+Encodec | recalibrated threshold,uncoded,genuine_rejected_%,0.44,0.16,0.76,2500
+aug MP3+Encodec | recalibrated threshold,uncoded,fakes_accepted_%,41.04,39.03,42.93,2500
+aug MP3+Encodec | recalibrated threshold,C07,genuine_rejected_%,12.4,10.98,13.88,2500
+aug MP3+Encodec | recalibrated threshold,C07,fakes_accepted_%,29.56,27.69,31.34,2500
+aug MP3 only | clean-val threshold,uncoded,genuine_rejected_%,1.48,1.0,2.06,2500
+aug MP3 only | clean-val threshold,uncoded,fakes_accepted_%,4.4,3.6,5.22,2500
+aug MP3 only | clean-val threshold,C07,genuine_rejected_%,52.08,49.88,54.16,2500
+aug MP3 only | clean-val threshold,C07,fakes_accepted_%,1.2,0.74,1.66,2500
+aug MP3 only | recalibrated threshold,uncoded,genuine_rejected_%,0.0,0.0,0.0,2500
+aug MP3 only | recalibrated threshold,uncoded,fakes_accepted_%,35.48,33.58,37.37,2500
+aug MP3 only | recalibrated threshold,C07,genuine_rejected_%,19.76,18.06,21.38,2500
+aug MP3 only | recalibrated threshold,C07,fakes_accepted_%,17.52,16.01,19.07,2500
+aug Encodec only | clean-val threshold,uncoded,genuine_rejected_%,0.8,0.43,1.21,2500
+aug Encodec only | clean-val threshold,uncoded,fakes_accepted_%,37.44,35.44,39.35,2500
+aug Encodec only | clean-val threshold,C07,genuine_rejected_%,15.8,14.19,17.41,2500
+aug Encodec only | clean-val threshold,C07,fakes_accepted_%,25.2,23.42,26.95,2500
+aug Encodec only | recalibrated threshold,uncoded,genuine_rejected_%,0.52,0.24,0.86,2500
+aug Encodec only | recalibrated threshold,uncoded,fakes_accepted_%,40.76,38.7,42.71,2500
+aug Encodec only | recalibrated threshold,C07,genuine_rejected_%,12.36,10.9,13.86,2500
+aug Encodec only | recalibrated threshold,C07,fakes_accepted_%,29.6,27.76,31.36,2500
