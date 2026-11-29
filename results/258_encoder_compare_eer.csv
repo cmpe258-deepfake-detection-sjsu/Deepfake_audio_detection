@@ -1,0 +1,5 @@
+head,eval uncoded,eval C07,DFADD,F5-TTS
+XLS-R | clean only,2.92,18.76,2.77,34.67
+XLS-R | aug MP3+Encodec,13.36,21.04,2.28,41.0
+WavLM | clean only,6.96,15.4,2.89,65.67
+WavLM | aug MP3+Encodec,10.32,16.04,2.41,60.33

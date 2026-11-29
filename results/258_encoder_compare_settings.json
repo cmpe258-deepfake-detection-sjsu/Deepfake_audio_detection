@@ -1,0 +1,32 @@
+{
+  "encoders": {
+    "XLS-R": "facebook/wav2vec2-xls-r-300m",
+    "WavLM": "microsoft/wavlm-large"
+  },
+  "seeds": [
+    258,
+    259,
+    260
+  ],
+  "epochs": 10,
+  "batch": 256,
+  "p_coded": 0.5,
+  "thresholds": {
+    "XLS-R | clean only": {
+      "clean_val": 1.6041985750198364,
+      "recalibrated": -3.198150396347046
+    },
+    "XLS-R | aug MP3+Encodec": {
+      "clean_val": 1.0009613037109375,
+      "recalibrated": 0.5227659344673157
+    },
+    "WavLM | clean only": {
+      "clean_val": -0.12828795611858368,
+      "recalibrated": -0.9502437114715576
+    },
+    "WavLM | aug MP3+Encodec": {
+      "clean_val": -0.5412660241127014,
+      "recalibrated": 0.2020822912454605
+    }
+  }
+}
