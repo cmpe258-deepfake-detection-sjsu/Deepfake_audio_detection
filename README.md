@@ -10,6 +10,21 @@ Shriya Chockalingam
 Zahira Ghazali
 Smitha Soman
 
+## Results at a glance
+
+One threshold per detector, fixed on dev. Full tables, intervals and scripts are further down.
+
+| What changed | AASIST | XLS-R (frozen + head) |
+|---|---|---|
+| Nothing (pooled ASVspoof 5 eval EER) | 28.11% | 7.43% |
+| Compression, C07 (real speech rejected, clean → C07) | 11.6% → 15.2% | **1.1% → 50.5%** |
+| Adversarial filter, A17 → A18 (fakes accepted) | **0.6% → 91.1%** | 0.0% → 4.6% |
+| Splicing attack A19 (AUC, below 0.5 = inverted) | **0.35** | not inverted |
+| DFADD (EER / fakes accepted) | 7.81% / 1.7% | 1.33% / **66.5%** |
+| Our F5-TTS set (real rejected / fakes accepted) | **51.7%** / 18.0% | 1.0% / **93.3%** |
+
+**Takeaway.** A pooled score hides who gets hurt: each detector has blind spots the other doesn't. Where the ranking survives and only the threshold is off (DFADD), five genuine reference clips per speaker fix most of it; where the ranking breaks (C07, F5-TTS), the features must change. A dev-chosen middle layer of XLS-R cuts C07 EER from 18.8% to 13.1%; a newer encoder (WavLM) alone does not help. Details: *After the progress check* below.
+
 ## Abstract
 
 Modern text-to-speech (TTS) and voice-conversion (VC) systems produce speech that anti-spoofing detectors often miss when the attack algorithm was not seen in training. A deployed detector also faces shifts that have nothing to do with the generator: codecs and phone channels, and spoofs that have been deliberately post-processed to evade detection. A single pooled EER hides which of these is doing the damage.
@@ -300,7 +315,7 @@ Repo file names: result files from these runs are saved on Drive under the names
 |---|---|
 | Shriya Chockalingam | Dataset pipeline and preprocessing; AASIST scoring from the released checkpoint; DFADD and VCTK preparation; audio-dependent controls |
 | Zahira Ghazali | SSL detector (frozen XLS-R + lightweight head); calibration and selective prediction; ECE, reliability diagrams, and risk–coverage analysis; layer probes and backbone sensitivity if time allows |
-| Smitha Soman | Shift-decomposition evaluation harness (protocol parsing, slice construction, codec and adversarial pairing, speaker-level bootstrap, all results tables and figures); DFADD cross-dataset evaluation; control experiments; INT8 quantization and latency benchmarking; demo video (`demo/`) |
+| Smitha Soman | Shift-decomposition evaluation harness (protocol parsing, slice construction, codec and adversarial pairing, speaker-level bootstrap, all results tables and figures); DFADD cross-dataset evaluation; control experiments; CPU latency and memory benchmarking; post-feedback experiments; demo video (`demo/`) |
 
 All three share the final report and presentation. We meet weekly to keep splits, seeds, and crop logic identical across runs.
 
@@ -314,22 +329,27 @@ All three share the final report and presentation. We meet weekly to keep splits
 | 4–5 | Oct 13–26 | SSL head trained (3 seeds); first shift table | Progress check |
 | 6–7 | Oct 27–Nov 9 | DFADD; calibration and risk–coverage per slice; adversarial slice; VAD-trimmed and silence-only controls; demo skeleton | Results freeze Nov 10 |
 | 8–9 | Nov 10–23 | Optional experiments only if the core is complete; figures; slides; backup demo video | Full draft deck |
-| 10 | Nov 24–Dec 1 | Rehearsal and buffer | Demo and presentation |
+| 10 | Nov 24–Dec 1 | Post-feedback experiments (C07 mitigation, F5-TTS set, fixes, WavLM, layer probes); demo video; rehearsal | Demo and presentation, Dec 1 |
+| 11–12 | Dec 2–15 | Final report | Report due Dec 15 |
+
+INT8 quantization was optional and was not run; CPU latency and memory are reported for both detectors instead.
 
 ## Repository Layout
 
 ```
-data/          # protocol parsing, speaker split, DFADD/VCTK preparation
-baselines/     # AASIST scoring and the SSL detector (feature caching, head training)
-eval/          # shift slices, codec/adversarial pairing, bootstrap, official metrics,
-               #   and the control scripts that run on score files
-calibration/   # temperature scaling, selective prediction, risk–coverage
-controls/      # audio-dependent controls (MP3, 8 kHz, silence-only)
-deployment/    # INT8 conversion and CPU latency (optional)
-notebooks/     # Colab notebooks used to produce scores
-results/       # tables, heatmaps, reliability and risk–coverage plots
-docs/          # proposal, literature survey, AI critique
+baselines/     # AASIST scoring notebook; the XLS-R detector (zahira_ssl.py), its tests,
+               #   calibration and selective-prediction notebook
+controls/      # VAD trimming and the silence-only control (notebook)
+eval/          # evaluation harness: slices, codec/adversarial pairing, bootstrap, matched
+               #   contrasts, fixed-threshold rates, DFADD fold, random-score and VAD controls,
+               #   latency, and the post-feedback experiments (C07 mitigation, fresh TTS,
+               #   diagnosis to fix, encoder comparison, layer probes)
+demo/          # live detector run and demo-clip picker for the presentation video
+results/       # every table, score file and figure behind the numbers in this README
+LITERATURE_SURVEY.md, AI_CRITIQUE.md
 ```
+
+Audio, features and model checkpoints are not in the repo (size and licences); the scripts download or rebuild them in Colab.
 
 ## Reproducibility Rules
 
