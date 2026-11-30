@@ -25,6 +25,8 @@ One threshold per detector, fixed on dev. Full tables, intervals and scripts are
 
 **Takeaway.** A pooled score hides who gets hurt: each detector has blind spots the other doesn't. Where the ranking survives and only the threshold is off (DFADD), five genuine reference clips per speaker fix most of it; where the ranking breaks (C07, F5-TTS), the features must change. A dev-chosen middle layer of XLS-R cuts C07 EER from 18.8% to 13.1%; a newer encoder (WavLM) alone does not help. Details: *After the progress check* below.
 
+![Attack × codec EER heatmap](results/258_fig_attack_codec_heatmap.png)
+
 ## Abstract
 
 Modern text-to-speech (TTS) and voice-conversion (VC) systems produce speech that anti-spoofing detectors often miss when the attack algorithm was not seen in training. A deployed detector also faces shifts that have nothing to do with the generator: codecs and phone channels, and spoofs that have been deliberately post-processed to evade detection. A single pooled EER hides which of these is doing the damage.
@@ -235,6 +237,8 @@ A difference is claimed only when a paired bootstrap on that difference supports
 | C07 mitigation (codec-augmented heads, recalibration) | Smitha | Done |
 | Diagnosis to fix (speaker-referenced scoring, fusion) | Smitha | Done |
 | Newer encoder (WavLM Large) and per-layer probes | Smitha | Done |
+| Demo video for the presentation | Smitha | Done — scripts in `demo/` |
+| INT8 quantization | Smitha | Not run (optional); CPU latency and memory reported instead |
 
 ## Results so far
 
