@@ -17,7 +17,7 @@ A test set built after the Nov 23 feedback. It checks the detectors on recent TT
 | Settings | NFE 32, CFG 2 | zero-shot mode, defaults |
 | Weights licence | CC-BY-NC | Apache-2.0 |
 
-**Text normaliser.** CosyVoice's text normaliser (`wetext`) could not be downloaded in Colab (HTTP 403), so sentences went into CosyVoice 2 unnormalised. F5-TTS uses its own text handling. CosyVoice 2 also ran in a separate Python 3.10 environment with CPU `onnxruntime==1.18.0`. Both points are recorded in `generation_settings.json`.
+**Text normaliser.** CosyVoice's own text normaliser (`wetext`) could not be downloaded in Colab (HTTP 403), so it was skipped. The input sentences were the already-normalised LibriTTS transcripts, so the text was normalised either way. F5-TTS uses its own text handling. CosyVoice 2 also ran in a separate Python 3.10 environment with CPU `onnxruntime==1.18.0`. Both points are recorded in `generation_settings.json`.
 
 ## Files
 
