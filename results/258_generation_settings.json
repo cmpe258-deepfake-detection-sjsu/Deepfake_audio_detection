@@ -1,0 +1,38 @@
+{
+  "purpose": "fresh TTS test set (Prof. Liu feedback): system 1 = F5-TTS, system 2 = CosyVoice 2",
+  "real_data": "LibriTTS test-clean (OpenSLR 60, CC BY 4.0), original 24 kHz recordings",
+  "design": "20 speakers; per speaker 1 prompt utterance (closest to 7 s, 4.0-10.0 s, excluded from the test set) + 15 other utterances (3.0-10.0 s). Real = those utterances; fake = the same sentences generated in the speaker's cloned voice. Text = LibriTTS normalized transcripts.",
+  "speaker_selection": "random, seed 258, balanced by gender when available",
+  "model": "F5TTS_v1_Base",
+  "package": "f5-tts 1.1.22",
+  "checkpoint": "hf://SWivid/F5-TTS/F5TTS_v1_Base/model_1250000.safetensors",
+  "checkpoint_md5": "a9239292b6135652d927510c88a3010c",
+  "vocoder": "charactr/vocos-mel-24khz",
+  "inference_params": {
+    "nfe_step": 32,
+    "cfg_strength": 2,
+    "sway_sampling_coef": -1,
+    "speed": 1.0,
+    "cross_fade_duration": 0.15,
+    "target_rms": 0.1,
+    "remove_silence": false
+  },
+  "seeds": "one fixed seed per clip (258000 + index), listed in fresh_tts_protocol.tsv",
+  "reference_text": "LibriTTS normalized transcript of the prompt (no ASR)",
+  "output": "24 kHz from F5-TTS -> 16 kHz mono FLAC PCM_16 with scipy resample_poly; real clips resampled the same way; no trimming, no loudness normalisation",
+  "licence": "F5-TTS weights CC-BY-NC-4.0: generated audio stays on Drive, not in GitHub",
+  "gpu": "Tesla T4",
+  "checkpoint_hf_snapshot": "84e5a410d9cead4de2f847e7c9369a6440bdfaca",
+  "cosyvoice2": {
+    "model": "FunAudioLLM/CosyVoice2-0.5B",
+    "model_revision": "eec1ae6c79877dbd9379285cf8789c9e0879293d",
+    "code": "https://github.com/FunAudioLLM/CosyVoice",
+    "code_commit": "074ca6dc9e80a2f424f1f74b48bdd7d3fea531cc",
+    "call": "AutoModel(model_dir).inference_zero_shot(text, prompt_text, prompt_wav, stream=False); wetext text frontend unavailable (download refused), so input text used as-is (LibriTTS normalized transcripts); fp16 off, no JIT/TensorRT/vLLM",
+    "prompts_and_text": "same 20 prompt clips, prompt transcripts and 300 sentences as F5-TTS",
+    "seeds": "set_all_random_seed with the same per-clip seed as F5-TTS",
+    "output": "native sample rate -> 16 kHz mono FLAC PCM_16 with scipy resample_poly (same as the other clips)",
+    "environment": "separate Python 3.10 env (uv) with CosyVoice requirements minus deepspeed, tensorrt, gradio, fastapi, grpcio, uvicorn, pyworld",
+    "licence": "CosyVoice code and weights Apache-2.0"
+  }
+}
