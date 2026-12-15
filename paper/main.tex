@@ -1,0 +1,402 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\input{numbers.tex}
+\newcommand{\pp}{\,pp}            % percentage points
+\newcommand{\ci}[2]{\,[#1,\,#2]}  % 95% interval
+
+% ---- links shown under the title (fill in the video link before submitting)
+\newcommand{\repourl}{https://github.com/cmpe258-deepfake-detection-sjsu/Deepfake_audio_detection}
+\newcommand{\videourl}{\textcolor{red}{ADD-VIDEO-LINK}}
+
+\begin{document}
+
+\title{Threshold or Representation? Diagnosing Which Shifts Break Audio Deepfake Detectors on ASVspoof~5}
+
+\author{\IEEEauthorblockN{Shriya Chockalingam, Zahira Ghazali, Smitha Soman}
+\IEEEauthorblockA{Department of Computer Engineering, San Jos\'e State University\\
+CMPE 258 Deep Learning, Fall 2026\\
+Code: \url{\repourl}\\
+Video: \videourl}}
+
+\maketitle
+
+\begin{abstract}
+Audio deepfake detectors are usually summarized by one pooled equal error rate (EER), which hides who a failure hurts and what fix it needs. We ask a deployment question: when a distribution shift breaks a detector, is the score ranking still intact, so that recalibration is enough, or has the ranking collapsed, so that the representation must change? We study the released AASIST baseline and a frozen XLS-R detector on ASVspoof~5 under codec, adversarial and generator shift, plus DFADD and a new set of F5-TTS and CosyVoice~2 fakes matched to real speech by speaker and sentence. Shifts are measured as paired contrasts with speaker-bootstrap intervals, and errors are split by class at a threshold fixed on development data. The two detectors fail in opposite places: an adversarial filter makes AASIST accept 91.1\% of fakes (0.6\% before), while MP3+Encodec compression makes XLS-R reject 50.5\% of real speech (1.1\% uncoded). Where the ranking survived (DFADD), recalibrating with 25 genuine clips and no fakes cuts the half total error rate (HTER) from 34.9\% to 8.6\%. Where it broke (compression), recalibration alone or a better layer alone falls short; a middle XLS-R layer chosen on development data followed by recalibration cuts HTER from 26.4\% to 14.7\%. Genuine-only recalibration cannot fix either new generator, where the fakes moved rather than the real speech. Codec augmentation only trades one error for another, a newer encoder (WavLM) is not a fix by itself, and controls rule out silence as the cause of the codec effects.
+\end{abstract}
+
+\begin{IEEEkeywords}
+audio deepfake detection, anti-spoofing, distribution shift, calibration, self-supervised speech models, ASVspoof~5
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+
+Text-to-speech (TTS) and voice-conversion systems can now clone a voice from a few seconds of audio, and detectors trained on one set of generators often miss the next~\cite{muller2022wild,muller2024harder}. A deployed detector also faces shifts that have nothing to do with the generator: audio is compressed by phone and streaming codecs, and attackers can post-process fakes to evade a known detector~\cite{panariello2023malafide}. ASVspoof~5~\cite{wang2024asvspoof5,wang2026asvspoof5db} is the first public benchmark that labels all three of these shifts on one evaluation set, which makes it possible to separate them.
+
+Most work still reports one EER per condition. EER picks a new threshold for every test set, so it measures only whether the detector \emph{ranks} real speech above fakes. A deployed detector does not get to re-pick its threshold, and the user experiences two different errors: real voices rejected, or fakes accepted. A pooled EER cannot say which one is happening, and that matters for the fix. If the ranking survives a shift and only the threshold is wrong, a few genuine reference clips can recalibrate the detector. If the ranking itself breaks, a new threshold can only move errors from one class to the other, and the features must change.
+
+\textbf{Research goal.} We turn this distinction into a diagnostic rule and test it: for each shift, measure (i)~whether the ranking survives (EER) and (ii)~which class fails at a threshold fixed before testing; then check that recalibration helps only in the first case and representation changes only in the second.
+
+\textbf{Contributions.}
+\begin{itemize}
+\item A paired decomposition of detector failure on ASVspoof~5 for two detector families. Each compressed file is compared with its own uncoded source and each adversarial attack with its own source attack, with speaker-bootstrap intervals on the difference, and errors are split by class at a fixed threshold (Sec.~\ref{sec:shift}).
+\item A new test set of 300 F5-TTS and 300 CosyVoice~2 fakes, each matched to a real LibriTTS clip of the same speaker and sentence, alongside DFADD (Sec.~\ref{sec:gen}).
+\item A diagnosis-guided fix, tested in a $2{\times}2$ design on the same files: a representation change and recalibration with a few genuine clips, alone and together (Sec.~\ref{sec:twostage}). It is accompanied by speaker references, fusion, codec augmentation and an encoder swap, each mapped to the failure it should fix (Sec.~\ref{sec:fix}).
+\item Controls, fixed before the main results, for scoring bugs and the known silence shortcut, and an analysis of the interventions that did not work (Sec.~\ref{sec:fail}).
+\end{itemize}
+
+The main findings fit in one figure (Fig.~\ref{fig:map}). The two detectors fail on opposite shifts and on opposite classes. XLS-R's failure on DFADD is a threshold failure, which recalibration alone repairs. Its failure under neural-codec compression is a ranking failure: neither recalibration nor a better layer is enough alone, but the two together cut the error from 26.4\% to 14.7\%. F5-TTS marks the limit of recalibrating with genuine speech, because there the fakes moved, not the real speech.
+
+% =====================================================================
+\section{Related Work}
+
+\textbf{Benchmarks and generalization.} ASVspoof~5~\cite{wang2024asvspoof5,wang2026asvspoof5db} uses crowdsourced LibriVox speech from Multilingual LibriSpeech (MLS)~\cite{pratap2020mls}, 32 attacks, eleven codec conditions and adversarial attacks. DFADD~\cite{du2024dfadd} adds diffusion and flow-matching TTS, CodecFake~\cite{wu2024codecfake} codec-based synthesis, and In-the-Wild~\cite{muller2022wild} real-world fakes. M\"uller et al.~\cite{muller2024harder} split the generalization gap into ``hardness'' and ``difference'' and find that difference dominates. We decompose by cause instead (codec, adversarial, generator) and by class.
+
+\textbf{Detectors.} AASIST~\cite{jung2022aasist} applies graph attention to spectro-temporal features from raw audio and is the official ASVspoof~5 baseline. Self-supervised (SSL) front ends such as wav2vec~2.0/XLS-R~\cite{babu2022xlsr} and WavLM~\cite{chen2022wavlm} generalize better~\cite{wang2022sslfront,tak2022wav2vec}; the strongest systems fine-tune them with an AASIST-style back end~\cite{tak2022wav2vec}. Dao et al.~\cite{dao2026ssl} report per-codec EER on ASVspoof~5 for SSL systems and find the two neural-codec conditions worst, which agrees with our ordering. Their analysis is per-condition EER, not a paired, class-specific one, and has no non-SSL reference.
+
+\textbf{Adversarial attacks and shortcuts.} Malafide~\cite{panariello2023malafide} learns a convolutive filter that hides a spoofing attack from a countermeasure; Malacopula~\cite{todisco2024malacopula} targets speaker verification instead. Both appear in the ASVspoof~5 evaluation set. M\"uller et al.~\cite{muller2021silence} showed that ASVspoof-trained models can rely on leading and trailing silence, which motivates our silence controls.
+
+\textbf{Layers, calibration and normalization.} Information is distributed unevenly across SSL layers~\cite{pasad2021layer}, and layer selection has been proposed for out-of-domain deepfake detection~\cite{serrano2025layer,beheshti2026probing}. Temperature scaling~\cite{guo2017calibration} and selective prediction~\cite{geifman2017selective} are standard tools, and subtracting speaker-specific statistics is a long-standing idea in speaker verification~\cite{auckenthaler2000score}. We use these as tools; none of them is our contribution. Our contribution is the paired, class-specific diagnosis and the test of which fix each failure type responds to.
+
+% =====================================================================
+\section{Method}
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=black!55, rounded corners=2pt, align=center, font=\footnotesize, inner sep=3pt, minimum height=8mm},
+  data/.style={box, fill=black!4},
+  model/.style={box, fill=blue!6},
+  ana/.style={box, fill=orange!8},
+  fix/.style={box, fill=green!7},
+  arr/.style={-{Stealth[length=2mm]}, black!60, thick}]
+\node[data, text width=33mm] (asv) {ASVspoof~5\\train (A01--A08)\\dev (A09--A16): thresholds,\\layer choice, calibration\\eval (A17--A32, C01--C11): test only};
+\node[data, text width=33mm, below=2mm of asv] (ood) {DFADD (5 generators)\\F5-TTS + CosyVoice~2 set\\(300 real, 600 matched fakes)};
+\node[model, text width=30mm, right=7mm of asv.south east, anchor=south west, yshift=-2mm] (det) {AASIST (released)\\[1pt] frozen XLS-R / WavLM\\+ layer-weighted head\\(3 seeds, averaged)};
+\node[ana, text width=34mm, right=7mm of det, yshift=9mm] (pair) {\textbf{Paired contrasts}\\coded file vs.\ its source\\(\texttt{CODEC\_SEED}); A17$\to$A18};
+\node[ana, text width=34mm, below=2mm of pair] (cls) {\textbf{Errors by class}\\at the dev threshold:\\real rejected / fakes accepted};
+\node[ana, text width=34mm, below=2mm of cls] (ctl) {\textbf{Controls}: random scores,\\VAD trimming, silence-only};
+\node[box, text width=24mm, right=7mm of cls, fill=black!2] (q) {Does the ranking survive?\\(EER near reference)};
+\node[fix, text width=28mm, above right=1mm and 5mm of q.east] (re) {\textbf{yes} $\to$ recalibrate:\\speaker reference,\\threshold refit};
+\node[fix, text width=28mm, below right=1mm and 5mm of q.east] (rep) {\textbf{no} $\to$ change features:\\layer probe, encoder,\\codec augmentation};
+\draw[arr] (asv.east) -- ++(3.5mm,0) |- (det.west);
+\draw[arr] (ood.east) -- ++(3.5mm,0) |- (det.west);
+\draw[arr] (det.east) -- (pair.west);
+\draw[arr] (det.east) -- (cls.west);
+\draw[arr] (det.east) -- (ctl.west);
+\draw[arr] (pair.east) -- (q.west);
+\draw[arr] (cls.east) -- (q.west);
+\draw[arr] (q.east) -- (re.west);
+\draw[arr] (q.east) -- (rep.west);
+\end{tikzpicture}}
+\caption{Study design. Every threshold, layer choice and temperature is fitted on ASVspoof~5 dev or on training audio. The only exception is the recalibration step (Secs.~\ref{sec:fix}--\ref{sec:twostage}), which uses a few genuine clips from the target condition, taken from speakers who are then removed from testing.}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection{Problem setting and the diagnostic rule}
+A detector maps a 16\,kHz waveform to a score $s$, where higher means more likely real. A threshold $\tau$ is fixed once, at the equal-error point on ASVspoof~5 dev, and never changed (AASIST $\tau=7.528$, XLS-R $\tau=1.171$); recalibration shifts the scores instead. For a test condition we report two quantities. The EER is threshold-free and measures whether real speech still outranks fakes. The fixed-threshold error is split by class: the false rejection rate (FRR, real speech rejected) and the false acceptance rate (FAR, fakes accepted). Where one number is needed we use the half total error rate, $\mathrm{HTER}=(\mathrm{FRR}+\mathrm{FAR})/2$. At any threshold the worse of FRR and FAR is at least the EER, so the gap between them is the part of the error that recalibration could remove. Our rule (Fig.~\ref{fig:pipeline}) is: if EER stays near its reference but the fixed-threshold error grows, the shift is a \emph{threshold problem}; if EER itself grows, it is a \emph{ranking problem}.
+
+\subsection{Detectors}
+\textbf{AASIST.} We use the checkpoint released with the ASVspoof~5 baseline~\cite{jung2022aasist,wang2024asvspoof5} without retraining (0.30\,M parameters).
+
+\textbf{Frozen XLS-R + head.} XLS-R 300M~\cite{babu2022xlsr} is kept frozen. For each of its 25 hidden states (CNN output plus 24 transformer layers) we cache the mean and standard deviation over time (2,048 values). The head learns softmax weights over the layers and passes the weighted sum through LayerNorm, a 256-unit GELU layer with dropout 0.2 and a two-way output; the score is the real-minus-fake logit. It is trained on the ASVspoof~5 training set with 10\% of speakers held out, using AdamW (learning rate $10^{-3}$) with early stopping on dev loss, for three seeds (258--260) whose scores are averaged. All inputs use the first 4\,s (64,600 samples), repeating short clips, as in the official AASIST code.
+
+\textbf{Ablation recipe.} Interventions that retrain the head use a smaller, matched recipe: 6,836 training clips from 360 speakers (5,872 for training, 964 for validation), the same head, ten epochs, three seeds. WavLM Large~\cite{chen2022wavlm} uses exactly this recipe. On a 5,000-file evaluation subset (2,500 real and 2,500 fake source utterances from 730 speakers, each uncoded and as C07, after trimming leading and trailing silence), this recipe's head scores 18.8\% EER on C07, close to the full head's 18.6\% on the same files.
+
+\subsection{Test sets}
+\textbf{ASVspoof~5 Track~1}~\cite{wang2024asvspoof5}: the training set (182,357 files, attacks A01--A08), development (140,950 files, A09--A16) and evaluation (680,774 files, 737 speakers, A17--A32 and codecs C01--C11). Codecs appear only in evaluation.
+
+\textbf{DFADD}~\cite{du2024dfadd}: 3,000 fakes from five diffusion and flow-matching TTS systems (600 each) and 755 real VCTK~\cite{yamagishi2019vctk} clips from two test speakers. Its intervals resample utterances, so they understate speaker variation.
+
+\textbf{Fresh TTS set (ours).} 300 real LibriTTS~\cite{zen2019libritts} test-clean clips from 20 speakers (10 female, 10 male), and for each of them one fake from each of two architecturally different 2024 zero-shot TTS systems: F5-TTS~\cite{chen2024f5tts}, a flow-matching model, and CosyVoice~2~\cite{du2024cosyvoice2}, a language-model-based one. Every fake says the same sentence as its real clip, cloned from a separate prompt utterance of the same speaker, with the same prompts and seeds for both generators. The real clips come from a different corpus than ASVspoof~5, which turns out to matter (Sec.~\ref{sec:gen}). The audio is not redistributed because the F5-TTS weights are licensed for non-commercial use only.
+
+\subsection{Paired contrasts and statistics}
+\label{sec:pairs}
+The ASVspoof~5 protocol field \texttt{CODEC\_SEED} names the uncoded source of every coded file. We verified that all 171,602 coded seeds resolve to an uncoded file, with speaker and attack agreeing for all 509,172 coded files; 33,757 source utterances appear under all eleven codecs. A codec effect is therefore measured on the same utterances, coded and uncoded. Malafide attacks A18 and A30 are filters applied to A17, so A17$\to$A18 holds the generator fixed. Every contrast is reported as a difference in EER points with a 95\% speaker bootstrap (1,000 draws) on the difference itself~\cite{efron1993bootstrap}. Attack slices use uncoded files only. Generator shift has no matched baseline on this benchmark (seen attacks exist only in training), so we report generator families as variation, not degradation. We also compute, for each coded file, its score change against its own original, separately for real and fake files.
+
+\subsection{Interventions}
+\label{sec:interv}
+Each intervention targets one failure type.
+\textbf{Speaker-referenced score (threshold).} We subtract from each score the mean score of $K{=}5$ genuine enrolment clips of the same speaker, then refit the threshold on dev. Enrolment clips, their coded copies and, on F5-TTS, their paired fakes are removed from testing.
+\textbf{Fusion.} A logistic regression on z-scored AASIST and XLS-R scores, fitted on dev.
+\textbf{Codec augmentation (features).} The ablation head is trained with half of its clips compressed with settings from the published C07 ranges: MP3 only (48--160\,kbps), Encodec~\cite{defossez2023encodec} only (1.5--24\,kbps), or MP3 then Encodec.
+\textbf{Layer probes (features).} A logistic-regression probe on each layer's pooled statistics, trained on the ablation clips. The layer is chosen by EER on a dev sample (2,000 real and 2,000 fake files from A09--A16, all unseen in training).
+\textbf{Encoder swap (features).} WavLM Large in place of XLS-R.
+\textbf{Two-step fix (both).} The layer probe followed by recalibration with a few genuine clips from the new condition (Sec.~\ref{sec:twostage}).
+
+\subsection{Controls}
+Three controls were fixed before the main results. A random-score detector on every slice should give EER near 50\%, which tests the slicing, EER and bootstrap code. A silence-and-duration-only classifier measures how much of each slice trivial cues already explain. A VAD-trimmed rerun of four codec conditions tests whether the codec effect is a silence shortcut~\cite{muller2021silence}, using a difference-in-differences of EER (codec effect after trimming minus codec effect before).
+
+% =====================================================================
+\section{Experiments}
+
+\subsection{Baselines and setup}
+Table~\ref{tab:pooled} places our detectors against published reference values. Our EER code reproduces the official ASVspoof~5 evaluation package exactly on pooled evaluation (28.11\% both ways). XLS-R is far stronger than AASIST on pooled data (7.43\% vs.\ 28.11\% EER), but below a published SSL system with a ResNet back end~\cite{dao2026ssl}. Our goal is to diagnose failures and test targeted fixes, not to compete on pooled EER, so we use that system only as a reference and restrict experimental comparisons to detectors run under our matched protocol. Our conclusions are therefore about frozen-feature detectors. The three XLS-R seeds span 7.27--7.66\% EER, and their average (7.43\%) falls inside that range, so no seed was picked after seeing results.
+
+\begin{table}[t]
+\centering
+\caption{Pooled results on ASVspoof~5 Track~1. Reference rows are published values, not our runs.}
+\label{tab:pooled}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccc}
+\toprule
+ & Dev & Eval & Eval & Uncoded \\
+System & EER & EER & minDCF & EER \\
+\midrule
+AASIST (released) & 15.20 & 28.11 & 0.666 & 22.35 \\
+Frozen XLS-R + head & 0.99 & 7.43 & 0.215 & 2.23 \\
+\midrule
+\multicolumn{5}{l}{\emph{Reference values}} \\
+Challenge baselines~\cite{wang2024asvspoof5} & -- & $>$29 & $>$0.7 & -- \\
+XLSR-ResNet~\cite{dao2026ssl} & -- & 4.72 & -- & 0.95 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Codec and adversarial shift: opposite failures}
+\label{sec:shift}
+
+\begin{table*}[t]
+\centering
+\caption{Matched contrasts. $\Delta$EER is computed on matched source utterances (codecs) or against the same source attack (A18, A30), with 95\% speaker-bootstrap intervals on the difference. FRR/FAR: real rejected / fakes accepted (\%) at the fixed dev threshold over all recordings in each condition, reference $\to$ shifted. Bold marks the class most affected.}
+\label{tab:contrast}
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{l|ccc|ccc}
+\toprule
+& \multicolumn{3}{c|}{AASIST} & \multicolumn{3}{c}{Frozen XLS-R + head} \\
+Contrast & $\Delta$EER & FRR & FAR & $\Delta$EER & FRR & FAR \\
+\midrule
+A17 $\to$ A18 (Malafide) & $+43.28$\ci{41.84}{44.72} & 11.6 & \textbf{0.6 $\to$ 91.1} & $+2.22$\ci{1.91}{2.58} & 1.1 & 0.0 $\to$ 4.6 \\
+A17 $\to$ A30 (Malafide + Malacopula) & $+30.71$\ci{28.93}{32.39} & 11.6 & \textbf{0.6 $\to$ 65.9} & $+7.41$\ci{6.70}{8.47} & 1.1 & \textbf{0.0 $\to$ 25.7} \\
+\midrule
+uncoded $\to$ C05 (MP3) & $+1.21$\ci{0.94}{1.51} & 11.6 $\to$ 16.2 & 30.1 $\to$ 28.7 & $+0.09$\ci{-0.02}{0.25} & 1.1 $\to$ 2.4 & 3.6 $\to$ 2.2 \\
+uncoded $\to$ C04 (Encodec) & $+6.93$\ci{6.35}{7.42} & 11.6 $\to$ 13.3 & \textbf{30.1 $\to$ 43.9} & $+13.21$\ci{12.70}{13.80} & \textbf{1.1 $\to$ 42.7} & 3.6 $\to$ 0.9 \\
+uncoded $\to$ C07 (MP3 + Encodec) & $+7.41$\ci{6.86}{7.93} & 11.6 $\to$ 15.2 & \textbf{30.1 $\to$ 43.1} & $+16.49$\ci{15.86}{17.19} & \textbf{1.1 $\to$ 50.5} & 3.6 $\to$ 0.6 \\
+uncoded $\to$ C08 (Opus, 8\,kHz) & $+13.26$\ci{12.62}{13.76} & \textbf{11.6 $\to$ 47.0} & 30.1 $\to$ 28.5 & $+7.95$\ci{7.46}{8.47} & \textbf{1.1 $\to$ 20.8} & 3.6 $\to$ 1.6 \\
+uncoded $\to$ C10 (Speex, 8\,kHz) & $+13.89$\ci{13.13}{14.55} & \textbf{11.6 $\to$ 66.0} & 30.1 $\to$ 15.9 & $+5.29$\ci{4.92}{5.69} & \textbf{1.1 $\to$ 26.4} & 3.6 $\to$ 1.0 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:contrast} shows that the two detectors break in opposite orders. The Malafide filter costs AASIST 43.3 EER points and XLS-R 2.2; MP3+Encodec compression (C07) costs XLS-R 16.5 points and AASIST 7.4. For these two contrasts the intervals exclude zero and do not overlap across detectors. Because the Malafide filters were optimized against an AASIST countermeasure~\cite{panariello2023malafide}, the XLS-R numbers measure attack transfer, not robustness of the architecture.
+
+The class split shows what each failure means for a user. Under C07, XLS-R rejects half of all genuine recordings (1.1\%$\to$50.5\%), while the fakes it accepts \emph{fall} (3.6\%$\to$0.6\%). Compression makes real speech look fake rather than making fakes look real. Fig.~\ref{fig:codec} confirms this per utterance: XLS-R's scores for real speech fall under ten of eleven codecs (all but C11), and the two neural-codec conditions produce the largest drops. AASIST shows the reverse on neural codecs (fakes accepted rise by about 13 points), and its real-speech errors grow most under the 8\,kHz codecs. Plain MP3 (C05) barely matters for either detector, which also argues against a pipeline or loudness artifact.
+
+AASIST is also \emph{inverted} on the one legacy unit-selection attack, A19: it scores those fakes as more real than real speech (AUC 0.347; EER 60.55\%; 96.8\% accepted at the dev threshold), while XLS-R separates them easily (EER 0.46\%). The same inversion appears on A12, the only other waveform-concatenation attack, which is in the development set (AUC 0.194). On the other uncoded generator families AASIST's EER is 6.49\% (zero-shot TTS) and 10.86\% (voice conversion), against 1.18\% and 1.04\% for XLS-R.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_codec_deltas.pdf}
+\caption{Paired per-utterance score change under each codec (coded file minus its own uncoded original), split by class; bars show the mean and lines the 95\% interval. The two neural-codec conditions are shaded. For XLS-R the real-speech side moves most; AASIST's fakes gain score under neural codecs. Score scales differ between detectors, so compare within a panel.}
+\label{fig:codec}
+\end{figure*}
+
+\subsection{New generators: DFADD, F5-TTS and CosyVoice~2}
+\label{sec:gen}
+
+\begin{table}[t]
+\centering
+\caption{Recent generators at the ASVspoof~5 dev threshold (\%); CosyV.~2 is CosyVoice~2. DFADD intervals resample utterances; fresh-TTS intervals resample its 20 speakers. ``Pair'' is the share of fakes that score below their own matched real clip (same speaker and sentence).}
+\label{tab:gen}
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{llccc}
+\toprule
+Test set & Detector & EER & Real rejected & Fakes accepted \\
+\midrule
+\multirow{2}{*}{DFADD} & AASIST & 7.81\ci{6.86}{8.77} & \textbf{19.7}\ci{16.7}{22.7} & 1.7\ci{1.2}{2.1} \\
+ & XLS-R & 1.33 & 0.0 & \textbf{66.5}\ci{64.9}{68.1} \\
+\midrule
+\multirow{2}{*}{F5-TTS} & AASIST & 33.0\ci{28.3}{38.8} & \textbf{51.7}\ci{41.0}{62.3} & 18.0\ci{10.7}{26.0} \\
+ & XLS-R & 21.0\ci{16.2}{27.0} & 1.0\ci{0.0}{2.0} & \textbf{93.3}\ci{90.0}{96.7} \\
+\midrule
+\multirow{2}{*}{CosyV.~2} & AASIST & 34.0\ci{27.0}{40.3} & \textbf{51.7}\ci{40.7}{62.0} & 20.3\ci{11.0}{30.0} \\
+ & XLS-R & 26.0\ci{20.7}{31.7} & 1.0\ci{0.0}{2.0} & \textbf{98.3}\ci{96.3}{99.7} \\
+\midrule
+\multicolumn{5}{l}{Pair (AASIST / XLS-R): F5-TTS 77.3 / 90.3; CosyVoice~2 77.0 / 85.0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:gen} repeats the pattern of opposite failures. On DFADD, AASIST's per-generator EER ranges from 0.37\% (NaturalSpeech~2) to 12.99\% (StyleTTS~2) and its error is mostly rejected real speech; XLS-R ranks almost perfectly (per-generator EER 0.00--1.84\%) yet accepts two thirds of the fakes at its dev threshold. This is the clearest threshold problem in the study: the ranking transfers to DFADD and the threshold does not.
+
+On our fresh TTS set both detectors fail for both generators, again on opposite sides, and the two generators give almost the same picture. AASIST rejects half of the real LibriTTS clips. This is partly a shift in real speech rather than a generator effect: the real clips come from a different recording pipeline than ASVspoof~5, and AASIST already rejects much more real speech under channel changes (Table~\ref{tab:contrast}). XLS-R accepts 93\% of F5-TTS and 98\% of CosyVoice~2 fakes, but its EER is also high (21\% and 26\%), so this is a ranking problem as well as a threshold problem. Within a matched pair, however, XLS-R scores the fake below its own real clip 85--90\% of the time; the fakes are separable from real speech of the same sentence but not from real speech in general.
+
+\subsection{The diagnostic map}
+Fig.~\ref{fig:map} places every condition on two axes: EER (does the ranking survive?) and the worse class error at the fixed threshold. Points far above the diagonal at low EER are threshold problems (XLS-R on DFADD). Points far to the right are ranking problems (AASIST on A18 and A19; XLS-R on C04, C07 and F5-TTS). The next section tests whether each kind responds to the fix the rule predicts.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_diagnostic_map.pdf}
+\caption{Diagnostic map. Each point is one condition and detector. Height above the diagonal is error that a better threshold could remove; distance to the right is lost ranking. Unlabeled points are C08 and A30 (both detectors), C04 (AASIST) and A19 (XLS-R, bottom left); the data are in \texttt{results/258\_paper\_diagnostic\_map.csv}.}
+\label{fig:map}
+\end{figure}
+
+\subsection{Interventions: does each failure respond to the predicted fix?}
+\label{sec:fix}
+
+\textbf{Recalibration fixes the threshold problem and nothing else.} Table~\ref{tab:fix} reports the speaker-referenced score. On DFADD, where XLS-R's ranking survived, it cuts fakes accepted from 66.5\% to 21.7\% without rejecting any real speech, and fusing with AASIST brings it to 11.9\%. (DFADD has only two real speakers, so here the reference behaves more like a recording-setting reference than a speaker one.) On C07, where the ranking broke, the same procedure makes things slightly worse (50.3\%$\to$54.8\% real rejected). On F5-TTS it moves fakes accepted only from 93.5\% to 84.5\%, and EER barely changes (21.5\%$\to$21.0\%). Varying $K$ from 1 to 10 does not change this picture: DFADD fakes accepted stays between 19.6\% and 22.6\% with XLS-R.
+
+\begin{table}[t]
+\centering
+\caption{Speaker-referenced recalibration ($K{=}5$), \% at each method's dev threshold. Enrolment clips are removed from testing, so base rates differ slightly from Tables~\ref{tab:contrast}--\ref{tab:gen}.}
+\label{tab:fix}
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{2}{c}{XLS-R} & \multicolumn{2}{c}{Fusion} & \multicolumn{2}{c}{AASIST} \\
+Condition & raw & ref & raw & ref & raw & ref \\
+\midrule
+DFADD fakes accepted & 66.5 & \textbf{21.7} & 51.6 & \textbf{11.9} & 1.7 & 4.6 \\
+DFADD real rejected & 0.0 & 0.0 & 0.0 & 0.0 & 19.9 & 11.4 \\
+C07 real rejected & 50.3 & 54.8 & 44.3 & 49.6 & 15.3 & 26.0 \\
+F5-TTS fakes accepted & 93.5 & 84.5 & 84.5 & 85.0 & 17.5 & 57.0 \\
+A18 fakes accepted & 4.6 & 3.1 & 13.8 & 8.1 & 91.2 & 79.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Fusion mostly copies XLS-R (z-scored weights 11.15 for XLS-R vs.\ 1.81 for AASIST) and imports AASIST's adversarial weakness: fakes accepted on A18 rise from 4.6\% to 13.8\%.
+
+\textbf{Codec augmentation identifies the cause but does not fix the ranking.} Table~\ref{tab:aug} trains the ablation head with compressed clips. (Its baseline head and the one in Table~\ref{tab:layer} were trained in separate runs of the same recipe, hence 2.96\% vs.\ 2.92\% uncoded EER.) MP3-only augmentation changes nothing ($\Delta$EER on C07 \AugMpC\pp). Encodec-only augmentation reproduces the whole effect of MP3+Encodec, so the neural codec is the cause. Yet augmented heads do not separate better: C07 EER rises by \AugBothC\pp\ and uncoded EER by \AugBothU\pp\ (paired speaker bootstrap). At their thresholds they cut C07 real rejections from 49.5\% to about 16\%, but accept 37--38\% of uncoded fakes instead of 4.7\%. Simply recalibrating the baseline's threshold on pooled clean and coded validation clips gives a similar trade (19.7\% / 35.2\%). Augmentation of a frozen-feature head moves the threshold; it does not improve the features.
+
+\begin{table}[t]
+\centering
+\caption{Codec augmentation (ablation recipe; 2,500 real and 2,500 fake files per condition). EER (\%) and errors at each head's validation threshold.}
+\label{tab:aug}
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{EER} & C07 real & Uncoded fakes \\
+Head & uncoded & C07 & rejected & accepted \\
+\midrule
+Baseline (clean only) & 2.96 & 18.76 & 49.5 & 4.7 \\
+\quad + threshold recalibrated & 2.96 & 18.76 & 19.7 & 35.2 \\
+MP3 only & 2.84 & 18.76 & 52.1 & 4.4 \\
+Encodec only & 13.08 & 20.52 & 15.8 & 37.4 \\
+MP3 then Encodec & 12.76 & 20.64 & 16.0 & 37.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{A different layer improves the ranking.} Table~\ref{tab:layer} and Fig.~\ref{fig:layers} compare probes on single layers. The layer with the lowest dev EER is XLS-R layer~12. Its probe lowers C07 EER from 18.76\% to 13.08\% compared with the full head trained on the same clips, and also improves uncoded audio, DFADD and F5-TTS. It also beats the main detector, trained on the full training set, on uncoded (1.04\% vs.\ 1.92\%) and C07 audio (13.08\% vs.\ 18.61\%, on nearly the same files), ties it on DFADD (1.33\%), but not on F5-TTS (23.33\% vs.\ 21.0\%). On CosyVoice~2, scored after the layer was fixed, the gap widens (36.0\% vs.\ 26.0\%): a layer chosen on ASVspoof~5 dev attacks helps with a channel shift but does not transfer to a new generator. Fig.~\ref{fig:layers} shows that the top layers are less robust to compression: XLS-R's C07 error climbs from 13\% at layer~12 to 25--27\% at layers 21--24.
+
+\begin{table}[t]
+\centering
+\caption{Representation ablation, EER (\%). All rows except the last use the ablation recipe; layers were chosen by dev EER. Last row: the main detector (full training set) for reference; its uncoded and C07 values use the 4,907 of the 5,000 files per condition that it was scored on.}
+\label{tab:layer}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccc}
+\toprule
+Representation & Uncoded & C07 & DFADD & F5-TTS \\
+\midrule
+XLS-R, full head & 2.92 & 18.76 & 2.77 & 34.67 \\
+XLS-R, layer 12 & 1.04 & \textbf{13.08} & 1.33 & 23.33 \\
+XLS-R, top-5 dev layers & \textbf{0.92} & 13.44 & \textbf{1.06} & \textbf{19.33} \\
+WavLM, full head & 6.96 & 15.40 & 2.89 & 65.67 \\
+WavLM, layer 14 & 3.56 & 15.20 & 2.77 & 49.33 \\
+\midrule
+XLS-R main detector & 1.92 & 18.61 & 1.33 & 21.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_layers.pdf}
+\caption{Per-layer linear probes. Solid: EER on the dev sample used for selection. Dashed: EER on evaluation C07, shown only after selection. XLS-R's best layers sit in the middle; WavLM's C07 error keeps falling toward the top.}
+\label{fig:layers}
+\end{figure}
+
+\textbf{A newer encoder is not a fix by itself.} With the same recipe, WavLM minus XLS-R EER is \WavCsev\pp\ on C07 (better), but \WavUnc\pp\ on uncoded audio, \WavDfadd\pp\ on DFADD and \WavFfive\pp\ on F5-TTS, where WavLM's 65.7\% EER is below chance. Its most compression-robust layers are near the top, not the middle, so where to read from depends on the encoder.
+
+\subsection{Applying the rule: representation, then recalibration}
+\label{sec:twostage}
+The layer-12 probe ranks compressed speech better, but at the dev threshold it still rejects about half of it, because a better ranking does not move the threshold. The rule therefore prescribes two steps for a ranking failure and one for a threshold failure. We test this with a $2{\times}2$ design on the same files (Table~\ref{tab:twostage}): the full head or the layer-12 probe, each with or without recalibration. Recalibration uses $N$ genuine clips from the new condition and no fakes, since an operator can record real speech on their own channel but rarely has fakes from it. Every score is shifted by the dev genuine mean minus the mean of the $N$ clips, and the dev threshold is kept. Calibration clips come from 25\% of speakers, who are then removed from testing (on DFADD, which has two speakers, by file), and every number is a mean over 100 random splits. The full head is retrained here so that it also has dev scores; it reproduces the EERs of Table~\ref{tab:layer} exactly.
+
+\begin{table}[t]
+\centering
+\caption{Diagnosis-guided fix. Real rejected / fakes accepted (\%) and HTER at the dev threshold, on test speakers only, mean over 100 calibration splits. Recalibration uses $N{=}25$ genuine clips from the condition and no fakes. EER is unchanged by recalibration.}
+\label{tab:twostage}
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{llccccc}
+\toprule
+ & & & \multicolumn{2}{c}{No recalibration} & \multicolumn{2}{c}{Recalibrated} \\
+Test & System & EER & Rej./Acc. & HTER & Rej./Acc. & HTER \\
+\midrule
+\multirow{2}{*}{Uncoded} & Full head & 2.92 & 1.6 / 4.3 & 3.0 & 1.5 / 4.9 & 3.2 \\
+ & Layer 12 & 1.04 & 1.4 / 0.9 & 1.1 & 1.2 / 1.2 & 1.2 \\
+\midrule
+\multirow{2}{*}{C07} & Full head & 18.76 & 51.7 / 1.1 & 26.4 & 19.1 / 19.2 & 19.2 \\
+ & Layer 12 & 13.08 & 50.5 / 0.3 & 25.4 & 11.8 / 17.5 & \textbf{14.7} \\
+\midrule
+\multirow{2}{*}{DFADD} & Full head & 2.77 & 0.0 / 69.9 & 34.9 & 0.2 / 16.9 & 8.6 \\
+ & Layer 12 & 1.33 & 0.0 / 55.3 & 27.6 & 0.9 / 2.4 & \textbf{1.6} \\
+\midrule
+\multirow{2}{*}{F5-TTS} & Full head & 34.67 & 1.0 / 99.3 & 50.2 & 1.9 / 98.1 & 50.0 \\
+ & Layer 12 & 23.33 & 1.0 / 90.0 & 45.5 & 1.5 / 86.6 & 44.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The results follow the prediction on three of the four test sets. On C07, a ranking problem, each step alone falls short: recalibration alone balances the errors around the full head's poor ranking (HTER 19.2\%), and the better layer alone leaves the threshold where it was (25.4\%). Together they cut HTER from 26.4\% to 14.7\% and real-speech rejection from 51.7\% to 11.8\%, close to the 13.08\% EER that layer~12 allows. On DFADD, a threshold problem, recalibration alone does most of the work (34.9\%$\to$8.6\%), and with the better layer the error reaches 1.6\%. On uncoded audio, the reference condition, recalibration costs at most 0.3 points. Few clips are needed: with $N{=}5$, the two-step fix already reaches 16.8\% HTER on C07 and 2.4\% on DFADD, and $N{=}100$ improves this only to 14.2\% and 1.5\%.
+
+F5-TTS is the exception, and it shows the limit of the method. Recalibration barely moves it (full head 50.2\%$\to$50.0\%, layer~12 45.5\%$\to$44.0\%), because the real LibriTTS clips already score like dev real speech: only 1.0\% are rejected before recalibration, so the shift is small. Genuine clips can only reveal a shift that moves real speech, such as a channel; under a new generator it is the fakes that moved. CosyVoice~2 behaves the same way (XLS-R HTER 49.7\%$\to$48.9\%).
+
+AASIST on the fresh TTS set is the instructive contrast, and a prediction of ours that failed. Here AASIST does fail on the real side, and recalibrating with 25 LibriTTS clips cuts its rejected real speech from 51.6\% to 12.7\%. But fakes accepted rise from 18--20\% to 59--62\%, so HTER does not improve (F5-TTS 34.8\%$\to$37.3\%, CosyVoice~2 36.0\%$\to$35.9\%). We had predicted that recalibration would fix AASIST here. The rule itself says otherwise: AASIST's EER on these sets (33--34\%) marks a ranking problem, and recalibration alone only moves the errors to the other class, as it did for the full head on C07.
+
+\subsection{Calibration and abstention}
+Temperature scaling fitted on dev ($T{=}1.522$) lowers XLS-R's evaluation ECE from 0.033 to 0.027, but a positive temperature cannot reorder scores, so it cannot change a ranking failure (for AASIST the fit has no finite optimum). Abstention does not rescue the hard shifts either. On C07, if XLS-R abstains on its least confident 20\% of files, it keeps only 41\% of the real clips and still rejects 64\% of those, against 44\% with no abstention (decision at probability 0.5). On DFADD it accepts 71.5\% of fakes at both full and 80\% coverage. XLS-R is confidently wrong under these shifts, which is why abstention is not a substitute for a fix.
+
+\subsection{Controls}
+Three random-score detectors give EERs of 49.26--50.68\% on all 21 slices, and 61 of 63 intervals contain 50\%. On the VAD control, trimming at first seemed to enlarge XLS-R's 8\,kHz codec effects (C10 difference-in-differences $+1.90$\ci{1.32}{2.56}\pp). These conditions turned out to be an artifact: the VAD ran separately on each coded file and cut extra speech (about 200\,ms on average) from the 8\,kHz versions. On the 2,718 utterances (682 speakers) whose trim boundaries agree within 50\,ms, every interval spans zero for both detectors (XLS-R C07 $-0.47$\ci{-1.28}{0.35}, C10 $+0.18$\ci{-0.37}{0.86}), so the codec effect is not a silence shortcut. This subset is selected rather than random, so it supports the direction of the result, not a new effect size. The silence-and-duration-only classifier is near chance on every codec slice (EER 42.7--47.6\%), but not on every attack (A23 20.9\%, A21 22.6\%, A19 30.2\%), so silence cues exist in some attacks and cannot be ruled out as a contributor there.
+
+\subsection{Cost}
+On one thread of an AMD EPYC 7B12 CPU (median of 30 runs), a 4\,s clip takes 1.07\,s with AASIST (0.30\,M parameters, 1.2\,MB) and 2.61\,s with XLS-R and its head (316\,M parameters, 1.2\,GB); the head alone takes 0.15\,ms. The robustness gain of XLS-R costs about 1,000$\times$ the model size and 2.4$\times$ the latency, almost all in the frozen encoder.
+
+% =====================================================================
+\section{Failure Analysis, Negative Results and Limitations}
+\label{sec:fail}
+
+\textbf{What did not work.} (i)~Codec augmentation of a frozen-feature head traded errors without improving separation (Table~\ref{tab:aug}). (ii)~Fusion copied XLS-R and imported AASIST's adversarial weakness. (iii)~Speaker references did not help where the ranking broke (C07, F5-TTS) and hurt AASIST on F5-TTS (fakes accepted 17.5\%$\to$57.0\%). (iv)~Choosing layers on our own coded validation clips failed: every layer scored 3--5\% EER there because those attacks match training, and the chosen layer~21 gave 26.8\% EER on C07, so selection had to use dev attacks unseen in training. (v)~A better layer alone did not lower errors at the dev threshold (C07 HTER 26.4\%$\to$25.4\%); it only pays off once the threshold is recalibrated (Sec.~\ref{sec:twostage}). (vi)~WavLM was below chance on F5-TTS. (vii)~Abstention did not help because errors under shift are confident.
+
+\textbf{Why F5-TTS is hard.} XLS-R ranks 90\% of matched pairs correctly but only reaches 21\% EER across pairs, and speaker references barely move it. Since enrolment clips have different sentences from the test clips, a likely explanation is that sentence-level variation in scores is larger than the gap between a real clip and its fake. We have not tested this directly. Recalibrating with genuine LibriTTS clips does not help either (Table~\ref{tab:twostage}): those clips already score like dev real speech (1.0\% rejected), so they carry no signal about the fakes, which are what moved.
+
+\textbf{Limitations.}
+\emph{Pretraining overlap.} ASVspoof~5's real speech comes from MLS~\cite{wang2024asvspoof5}, and XLS-R was pretrained on MLS among other corpora~\cite{babu2022xlsr}. The organizers removed evaluation speakers who appear in LibriSpeech~\cite{wang2024asvspoof5}, but MLS is a much larger LibriVox collection, so XLS-R has probably heard many of our real speakers, and possibly the same recordings, during pretraining. WavLM's pretraining also includes LibriVox audio (Libri-Light)~\cite{chen2022wavlm}, as does LibriTTS~\cite{zen2019libritts}, the real half of our F5-TTS set. This may flatter both SSL encoders on clean real speech; a test set with speakers verifiably outside LibriVox is needed.
+\emph{Detector coverage.} We test two detector families with frozen features; the strongest current systems pair the SSL encoder with stronger back ends, often fine-tuning it~\cite{tak2022wav2vec,dao2026ssl}, and newer codec-robust baselines may behave differently. The two detectors also differ in front end, back end and training data, so differences between them are system-level, not isolated architectural causes.
+\emph{Attacks.} All adversarial attacks are fixed and were optimized against AASIST; we did not run adaptive attacks against XLS-R.
+\emph{Scale.} DFADD has two real speakers, and our fresh TTS set has 20 speakers and two generators. Intervention experiments use a smaller head recipe on a 5,000-file subset, and probe EERs are point estimates without intervals.
+\emph{Generator shift} has no matched baseline on ASVspoof~5, so we report it only as variation between families.
+
+% =====================================================================
+\section{Conclusion and Future Work}
+A pooled EER hides who a failure hurts and what fixes it. Measuring ranking (EER) and class errors at a fixed threshold together splits detector failures into threshold problems and ranking problems, and the two respond to different fixes: recalibration with a few genuine clips repairs the first (XLS-R on DFADD: HTER 34.9\%$\to$8.6\%), while the second needs a representation change followed by recalibration (compressed speech: 26.4\%$\to$14.7\%, close to the 13.1\% EER that the better layer allows). Five genuine clips already give most of the gain, and no fakes are needed. On ASVspoof~5 the two detector families fail in opposite places: adversarial filtering makes AASIST accept fakes, and neural-codec compression makes XLS-R reject real speakers.
+
+Genuine-only recalibration has a clear limit: it fixes shifts that move real speech, such as a channel, but not a new generator whose fakes moved (F5-TTS, CosyVoice~2). Future work should (i)~add detectors that fine-tune the encoder, including newer codec-robust SSL baselines; (ii)~run adaptive attacks against each detector; (iii)~combine the two-step fix with encoder fine-tuning and test it on more conditions, and find a fix for generator shift that does not need fakes from the new generator; and (iv)~extend the matched test set to more generators, more speakers and real speech outside LibriVox.
+
+% =====================================================================
+\section*{Author Contributions}
+\textbf{Shriya Chockalingam}: ASVspoof~5 data pipeline and protocols; scoring of the released AASIST checkpoint and reproduction of its official metrics; DFADD and VCTK preparation; VAD trimming and the silence-only control; generation and AASIST scoring of the F5-TTS and CosyVoice~2 sets.
+\textbf{Zahira Ghazali}: frozen XLS-R feature caching and the three-seed layer-weighted head; temperature scaling, calibration and selective prediction for both detectors; XLS-R scoring on DFADD and its VAD-trimmed rerun.
+\textbf{Smitha Soman}: evaluation harness (protocol parsing, codec and adversarial pairing, speaker bootstrap); matched contrasts, fixed-threshold analysis and DFADD fold-in; random-score and boundary-matched VAD controls; latency benchmark; post-feedback experiments (C07 mitigation, speaker-referenced scoring and fusion, WavLM comparison, layer probes); two-step fix; XLS-R and probe scoring of the fresh TTS set; figures and report.
+
+\section*{Use of AI Tools}
+AI assistants were used for help with code, editing and formatting. Every number in this paper is produced by the scripts in the repository and can be traced to a file in \texttt{results/}; \texttt{paper/make\_assets.py} regenerates the figures and the additional bootstrap intervals.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

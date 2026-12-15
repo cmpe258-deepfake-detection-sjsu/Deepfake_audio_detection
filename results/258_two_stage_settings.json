@@ -1,0 +1,33 @@
+{
+  "layer": 12,
+  "seeds": [
+    258,
+    259,
+    260
+  ],
+  "epochs": 10,
+  "batch": 256,
+  "splits": 100,
+  "calibration_speaker_fraction": 0.25,
+  "N_grid": [
+    5,
+    10,
+    25,
+    50,
+    100
+  ],
+  "N_main": 25,
+  "recalibration": "score + (dev genuine mean - mean of N genuine calibration clips)",
+  "detectors": {
+    "full head": {
+      "thr": 1.7234691381454468,
+      "dev_eer": 1.800000000000001,
+      "dev_genuine_mean": 5.885194778442383
+    },
+    "layer-12 probe": {
+      "thr": 0.22864447194603646,
+      "dev_eer": 0.9499999999999977,
+      "dev_genuine_mean": 0.9044932267142476
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "thresholds": {
+    "AASIST": 7.527943,
+    "XLS-R": 1.1714,
+    "layer-12 probe": 0.2286444719460359
+  },
+  "dev_genuine_means": {
+    "layer-12 probe": 0.9044932267142476,
+    "AASIST": 9.586839610145818,
+    "XLS-R": 7.817425999232885
+  },
+  "layer": 12,
+  "xlsr_seeds": [
+    258,
+    259,
+    260
+  ],
+  "bootstrap": 2000,
+  "recalibration": {
+    "N": 25,
+    "splits": 100,
+    "calibration_speaker_fraction": 0.25
+  },
+  "n": {
+    "real_libritts": 300,
+    "f5tts": 300,
+    "cosyvoice2": 300
+  }
+}

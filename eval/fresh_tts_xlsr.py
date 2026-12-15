@@ -1,4 +1,8 @@
 """
+NOTE: this is the original F5-TTS-only run (600 clips). For the two-generator set
+(F5-TTS + CosyVoice 2, 900 clips) use eval/fresh_tts_systems.py, which scores each
+generator separately and reproduces this script's F5-TTS numbers.
+
 Fresh TTS test set (F5-TTS vs matched LibriTTS): score with XLS-R, then compare both detectors.
 
 Run in Colab on a GPU (a CPU also works, ~10-15 min for 600 clips). Nothing here trains or tunes
