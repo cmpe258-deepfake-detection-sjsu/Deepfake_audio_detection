@@ -1,0 +1,25 @@
+system,detector,metric,value,lo,hi
+F5-TTS,AASIST,EER %,33.0,28.33,38.83
+F5-TTS,AASIST,genuine rejected %,51.67,41.0,62.34
+F5-TTS,AASIST,fakes accepted %,18.0,10.67,26.0
+F5-TTS,AASIST,pairs fake below its real %,77.33,69.67,84.67
+F5-TTS,XLS-R,EER %,21.0,16.17,27.33
+F5-TTS,XLS-R,genuine rejected %,1.0,0.0,2.0
+F5-TTS,XLS-R,fakes accepted %,93.33,90.0,96.33
+F5-TTS,XLS-R,pairs fake below its real %,90.33,83.0,96.0
+F5-TTS,layer-12 probe,EER %,23.33,18.83,27.17
+F5-TTS,layer-12 probe,genuine rejected %,1.0,0.0,2.0
+F5-TTS,layer-12 probe,fakes accepted %,90.0,81.0,96.0
+F5-TTS,layer-12 probe,pairs fake below its real %,92.33,88.0,96.0
+CosyVoice 2,AASIST,EER %,34.0,27.0,40.33
+CosyVoice 2,AASIST,genuine rejected %,51.67,40.67,62.0
+CosyVoice 2,AASIST,fakes accepted %,20.33,11.0,30.0
+CosyVoice 2,AASIST,pairs fake below its real %,77.0,67.33,85.33
+CosyVoice 2,XLS-R,EER %,26.0,20.67,31.67
+CosyVoice 2,XLS-R,genuine rejected %,1.0,0.0,2.0
+CosyVoice 2,XLS-R,fakes accepted %,98.33,96.33,99.67
+CosyVoice 2,XLS-R,pairs fake below its real %,85.0,77.33,91.67
+CosyVoice 2,layer-12 probe,EER %,36.0,30.5,41.0
+CosyVoice 2,layer-12 probe,genuine rejected %,1.0,0.0,2.0
+CosyVoice 2,layer-12 probe,fakes accepted %,98.33,97.0,99.34
+CosyVoice 2,layer-12 probe,pairs fake below its real %,77.33,69.33,84.67

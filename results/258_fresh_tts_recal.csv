@@ -1,0 +1,13 @@
+system,detector,method,real_rejected,fakes_accepted,HTER,real_rejected_lo,real_rejected_hi,fakes_accepted_lo,fakes_accepted_hi,HTER_lo,HTER_hi
+F5-TTS,AASIST,none,51.556,18.071,34.813,45.333,57.333,14.222,21.8,32.55,36.889
+F5-TTS,AASIST,recalibrated,12.724,61.898,37.311,2.2,29.8,41.078,79.344,32.878,41.778
+F5-TTS,XLS-R,none,0.987,93.316,47.151,0.444,1.333,91.556,95.556,46.328,48.222
+F5-TTS,XLS-R,recalibrated,1.182,91.169,46.176,0.211,1.778,79.278,97.567,41.217,49.111
+F5-TTS,layer-12 probe,none,0.987,90.049,45.518,0.444,1.333,87.111,94.667,44.222,47.556
+F5-TTS,layer-12 probe,recalibrated,1.453,86.556,44.004,0.0,4.0,67.556,98.011,35.661,49.006
+CosyVoice 2,AASIST,none,51.556,20.436,35.996,45.333,57.333,16.0,25.778,33.217,38.794
+CosyVoice 2,AASIST,recalibrated,12.724,59.009,35.867,2.2,29.8,36.822,77.778,31.111,40.9
+CosyVoice 2,XLS-R,none,0.987,98.387,49.687,0.444,1.333,97.778,99.556,49.333,50.222
+CosyVoice 2,XLS-R,recalibrated,1.182,96.613,48.898,0.211,1.778,89.1,99.556,45.439,50.222
+CosyVoice 2,layer-12 probe,none,0.987,98.36,49.673,0.444,1.333,97.778,99.111,49.111,50.222
+CosyVoice 2,layer-12 probe,recalibrated,1.453,96.733,49.093,0.0,4.0,89.311,100.0,46.328,50.0

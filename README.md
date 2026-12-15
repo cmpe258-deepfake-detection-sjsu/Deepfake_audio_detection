@@ -1,6 +1,6 @@
-# What Breaks Modern Audio Deepfake Detectors?
+# Threshold or Representation? Diagnosing Which Shifts Break Audio Deepfake Detectors on ASVspoof 5
 
-**Generator, codec, and adversarial shift on ASVspoof 5**
+**Generator, codec, and adversarial shift on ASVspoof 5, with a diagnosis-guided fix**
 
 CMPE 258 – Deep Learning, Fall 2026
 
@@ -22,10 +22,41 @@ One threshold per detector, fixed on dev. Full tables, intervals and scripts are
 | Splicing attack A19 (AUC, below 0.5 = inverted) | **0.35** | not inverted |
 | DFADD (EER / fakes accepted) | 7.81% / 1.7% | 1.33% / **66.5%** |
 | Our F5-TTS set (real rejected / fakes accepted) | **51.7%** / 18.0% | 1.0% / **93.3%** |
+| Our CosyVoice 2 set (real rejected / fakes accepted) | **51.7%** / 20.3% | 1.0% / **98.3%** |
 
-**Takeaway.** A pooled score hides who gets hurt: each detector has blind spots the other doesn't. Where the ranking survives and only the threshold is off (DFADD), five genuine reference clips per speaker fix most of it; where the ranking breaks (C07, F5-TTS), the features must change. A dev-chosen middle layer of XLS-R cuts C07 EER from 18.8% to 13.1%; a newer encoder (WavLM) alone does not help. Details: *After the progress check* below.
+**Takeaway.** A pooled score hides who gets hurt: each detector has blind spots the other doesn't. Where the ranking survives and only the threshold is off (DFADD), five genuine reference clips per speaker fix most of it; where the ranking breaks (C07, F5-TTS), the features must change. A dev-chosen middle layer of XLS-R cuts C07 EER from 18.8% to 13.1%; a newer encoder (WavLM) alone does not help. Applying both steps the diagnosis prescribes (better layer, then recalibration with 25 genuine clips and no fakes) cuts the half total error on C07 from 26.4% to 14.7% and on DFADD from 34.9% to 1.6%; genuine-only recalibration cannot fix the new generators (F5-TTS, CosyVoice 2), where the fakes moved rather than the real speech. Full write-up: [`paper/main.pdf`](paper/main.pdf).
 
 ![Attack × codec EER heatmap](results/258_fig_attack_codec_heatmap.png)
+
+## Final report
+
+The report is in [`paper/main.pdf`](paper/main.pdf) (IEEE conference format; LaTeX source in `paper/`). Every number in it comes from a file in `results/`. `paper/make_assets.py` rebuilds the three plots and two extra result files from those files on any laptop, with no GPU or audio needed:
+
+```bash
+pip install -r requirements.txt
+cd paper && python make_assets.py && latexmk -pdf main.tex
+```
+
+| Paper item | Script that produced it | Result file(s) |
+|---|---|---|
+| Table I (pooled results) | `baselines/shriya_258_aasist_scoring.ipynb`, `baselines/zahira_ssl.py` | `258_aasist_metrics.csv`, `258_matched_seeds.csv`, `258_xlsr_calibration_and_selective.json`, `258_results_both_detectors.csv` |
+| Table II (matched contrasts) | `eval/matched_contrasts.py`, `eval/fixed_threshold.py` | `258_matched_codec.csv`, `258_matched_adversarial.csv`, `258_fixed_threshold.csv` |
+| Fig. 2 (paired score change by class) | `eval/paired_codec.py` → `paper/make_assets.py` | `258_codec_deltas.csv` |
+| A19 / generator families | `eval/a19_check.py`, `eval/both_detectors.py` | `258_results_both_detectors.csv`, `258_fixed_threshold.csv` |
+| Table III (DFADD, F5-TTS) | `eval/dfadd_fold.py`, `eval/fresh_tts_xlsr.py` | `258_dfadd_table.csv`, `258_xlsr_dfadd_metrics.tsv`, `258_fix_fixed_threshold.csv`, `258_fresh_tts_results.csv` |
+| Fig. 3 (diagnostic map) | `paper/make_assets.py` | `258_paper_diagnostic_map.csv` |
+| Table IV (speaker reference, fusion) | `eval/diagnosis_to_fix.py` | `258_fix_fixed_threshold.csv`, `258_fix_eer.csv`, `258_fix_k_sweep.csv`, `258_fix_settings.json` |
+| Table V (codec augmentation) | `eval/c07_mitigation.py`; intervals by `paper/make_assets.py` | `258_c07_mitigation_eer.csv`, `258_c07_mitigation_errors.csv`, `258_paper_bootstrap.csv` |
+| Table VI, Fig. 4 (layers, WavLM) | `eval/encoder_compare.py` (Part 6), `eval/layer_probe.py`; intervals by `paper/make_assets.py` | `258_encoder_compare_eer.csv`, `258_layer_dev_pick.csv`, `258_layer_dev_curve.csv`, `258_layer_probe.csv`, `258_paper_bootstrap.csv` |
+| Table VII (two-step fix: layer 12, then recalibration) | `eval/two_stage_fix.py` | `258_two_stage_fix.csv`, `258_two_stage_eer.csv`, `258_two_stage_scores.csv`, `258_two_stage_settings.json` |
+| Table III, CosyVoice 2 rows; fresh-TTS recalibration (Sec. IV-F) | `eval/fresh_tts_systems.py` (generation: `data/fresh_tts/`) | `258_aasist_fresh_tts.tsv`, `258_fresh_tts_by_system.csv`, `258_fresh_tts_recal.csv`, `258_fresh_tts_scores_all.tsv`, `258_fresh_tts_settings_all.json` |
+| Calibration and abstention | `baselines/Zahira_ShriyaNotebook.ipynb` | `258_xlsr_calibration_and_selective.json`, `258_per_model_slice_selective.tsv`, `258_xlsr_dfadd_selective.tsv` |
+| Controls | `eval/random_score_control.py`, `eval/vad_matched_boundary.py`, `controls/shriya_258_vad_control.ipynb` | `258_random_score_control.csv`, `258_vad_matched_*_50ms.csv`, `258_silence_only_control.csv` |
+| Cost | `eval/latency_memory.py` | `258_latency_memory.csv` |
+
+**Reproducing the final report, in order.** (1) Put the ASVspoof 5 protocols and audio, DFADD and the fresh TTS audio on Drive (paths are set at the top of each script). (2) Score the two detectors: `baselines/shriya_258_aasist_scoring.ipynb` (AASIST) and `baselines/zahira_ssl.py` (XLS-R heads). (3) Main analysis, CPU only, from score files: `eval/matched_contrasts.py`, `eval/fixed_threshold.py`, `eval/paired_codec.py`, `eval/dfadd_fold.py`, the controls. (4) Post-feedback experiments, in this order because each reuses the previous one's cached features: `eval/c07_mitigation.py` → `eval/diagnosis_to_fix.py` → `eval/encoder_compare.py` (with Part 6) → `eval/layer_probe.py` → `eval/two_stage_fix.py` → `eval/fresh_tts_systems.py`. (5) `paper/make_assets.py`, then `latexmk -pdf main.tex`. Each script writes to Drive; the files are copied into `results/` with the `258_` prefix.
+
+**How to rerun the experiments.** Scoring and training scripts run in Google Colab. The docstring at the top of each script says what it answers, which score files or audio it reads, and which `results/` files it writes. Scripts that need audio or features (the post-feedback experiments) start with a "Part 0" setup step that mounts Drive and checks their inputs. Training uses a GPU (a T4 is enough); scripts that only read existing score files run on CPU.
 
 ## Abstract
 
@@ -228,7 +259,7 @@ A difference is claimed only when a paired bootstrap on that difference supports
 | VAD paired bootstrap and boundary-matched control | Smitha | Done — both detectors; per-condition VAD boundaries found and controlled for |
 | Per-slice calibration and risk–coverage | Zahira | Done — per-slice selective prediction for both detectors; AASIST temperature fit has no finite optimum, so no calibrated AASIST probabilities are claimed. In `258_per_model_slice_selective.tsv` the XLS-R rows decide at probability 0.5 (score 0) and the AASIST rows at the dev EER point (7.528), so the two are not at the same kind of operating point |
 | DFADD folded into the main table | Smitha | Done for AASIST — per generator, utterance-bootstrap intervals |
-| XLS-R scored on DFADD, plus AASIST per-slice abstention | Zahira | Done (PR #6) — see *Results so far* |
+| XLS-R scored on DFADD, plus AASIST per-slice abstention | Zahira | Done (PR #6) — see *Results* |
 | Random-score control | Smitha | Done — at chance on every slice |
 | Silence-only control | Shriya | Done (PR #8) — `controls/shriya_258_vad_control.ipynb` |
 | Rates at a fixed dev-selected threshold | Smitha | Done — both detectors, every codec and attack slice, DFADD for both |
@@ -240,7 +271,7 @@ A difference is claimed only when a paired bootstrap on that difference supports
 | Demo video for the presentation | Smitha | Done — scripts in `demo/` |
 | INT8 quantization | Smitha | Not run (optional); CPU latency and memory reported instead |
 
-## Results so far
+## Results
 
 **The matched contrasts order oppositely across the two detectors.**
 
@@ -278,6 +309,8 @@ The feedback asked for a newer encoder or a C07 mitigation, plus a test set from
 | Fakes accepted | 18.0 [10.7, 26.0] | 93.3 [90.0, 96.7] |
 | Fake scored below its own real clip | 77.3 | 90.3 |
 
+**CosyVoice 2** (same 20 speakers, sentences, prompts and seeds; only the generator differs) gives the same picture: AASIST EER 34.0 [27.0, 40.3], 51.7% real rejected, 20.3% fakes accepted; XLS-R EER 26.0 [20.7, 31.7], 1.0% real rejected, 98.3% fakes accepted. Both generators are scored separately, each against the same 300 real clips, with `eval/fresh_tts_systems.py` → `results/258_fresh_tts_by_system.csv` (generation notebooks in `data/fresh_tts/`).
+
 The real half comes from a different corpus than ASVspoof 5, so part of AASIST's failure is a shift in real speech rather than the generator. Audio is not in this repo (F5-TTS licence). Reproduce with `eval/fresh_tts_xlsr.py` → `results/258_xlsr_fresh_tts.tsv`, `results/258_fresh_tts_results.csv`.
 
 **C07 mitigation: codec augmentation trades errors and does not improve separation.** Heads trained with half of their clips compressed (settings drawn from the published C07 ranges; per-file settings in `results/258_c07_codec_settings.csv`).
@@ -305,11 +338,24 @@ At the dev threshold the probe still rejects about half of real C07 speech, so b
 
 **A newer encoder is not a fix by itself.** WavLM Large with the same recipe, against XLS-R, EER change in points (WavLM minus XLS-R, 95% bootstrap): uncoded +4.04 [+3.18, +4.82], C07 −3.36 [−4.16, −2.36], DFADD +0.12 [−0.65, +0.91], F5-TTS +31.00 [+26.49, +35.19]. WavLM's F5-TTS EER is 65.7%, below chance. Its most compression-robust layers are the top ones (19–24), not the middle, so where to look depends on the encoder. Reproduce with `eval/encoder_compare.py` → `results/258_encoder_compare_*`.
 
+**The diagnosis-guided fix: better layer, then recalibration.** A 2 × 2 test on the same files: the full head or the layer-12 probe, each with or without recalibration. Recalibration uses N = 25 genuine clips from the new condition and no fakes: every score is shifted by (dev genuine mean − mean of the N clips), and the dev threshold is kept. Calibration speakers are removed from testing (by file on DFADD), averaged over 100 random splits. HTER = (FRR + FAR) / 2 at the dev threshold.
+
+| HTER % | Baseline | Recalibration only | Layer 12 only | Both |
+|---|---|---|---|---|
+| Uncoded | 3.0 | 3.2 | 1.1 | 1.2 |
+| C07 | 26.4 | 19.2 | 25.4 | **14.7** |
+| DFADD | 34.9 | 8.6 | 27.6 | **1.6** |
+| F5-TTS | 50.2 | 50.0 | 45.5 | 44.0 |
+
+Where the ranking survived (DFADD), recalibration alone does most of the work; where it broke (C07), each step alone falls short and both together reach close to the probe's 13.08% EER. Five genuine clips already give most of the gain. Genuine-only recalibration does not fix the new generators: on F5-TTS and CosyVoice 2 it is the fakes that moved, and for AASIST it only trades rejected real speech for accepted fakes. Reproduce with `eval/two_stage_fix.py` → `results/258_two_stage_fix.csv` and `eval/fresh_tts_systems.py` → `results/258_fresh_tts_recal.csv`.
+
 **Abstention does not rescue the hard shifts.** On C07 at 80% coverage XLS-R keeps 41% of the real clips and rejects 64% of those, against 44% with no abstention: it is confidently wrong on compressed real speech. On DFADD, 71.5% of fakes are accepted at both full and 80% coverage (from `results/258_per_model_slice_selective.tsv` and `results/258_xlsr_dfadd_selective.tsv`).
 
 **Deployment cost.** On one CPU thread, a 4 s clip takes 1.07 s with AASIST (0.3 M parameters, 1.2 MB) and 2.61 s with XLS-R plus head (316 M parameters, 1.2 GB). Reproduce with `eval/latency_memory.py` → `results/258_latency_memory.csv`.
 
-**Not run:** fine-tuning the encoder with codec augmentation, which is what these results point to; a second fresh generator (CosyVoice 2, in progress); speaker references on a many-speaker corpus.
+**Not run:** fine-tuning the encoder with codec augmentation; adaptive attacks against each detector; speaker references on a many-speaker corpus outside LibriVox.
+
+**Superseded rows.** In `258_results_both_detectors.csv` and `258_dfadd_table.csv` the XLS-R DFADD rows say "not run" because those tables were built before XLS-R was scored on DFADD; the XLS-R DFADD results are in `258_xlsr_dfadd_metrics.tsv`. `eval/fresh_tts_xlsr.py` is the original F5-TTS-only run; `eval/fresh_tts_systems.py` replaces it for the two-generator set and reproduces its F5-TTS numbers.
 
 Repo file names: result files from these runs are saved on Drive under the names the scripts write and renamed here with the `258_` prefix (for example `c07_mitigation_results_b6000_eall.csv` → `results/258_c07_mitigation_errors.csv`).
 
@@ -318,7 +364,7 @@ Repo file names: result files from these runs are saved on Drive under the names
 | Member | Owns |
 |---|---|
 | Shriya Chockalingam | Dataset pipeline and preprocessing; AASIST scoring from the released checkpoint; DFADD and VCTK preparation; audio-dependent controls |
-| Zahira Ghazali | SSL detector (frozen XLS-R + lightweight head); calibration and selective prediction; ECE, reliability diagrams, and risk–coverage analysis; layer probes and backbone sensitivity if time allows |
+| Zahira Ghazali | SSL detector (frozen XLS-R + lightweight head); calibration and selective prediction; ECE, reliability diagrams, and risk–coverage analysis |
 | Smitha Soman | Shift-decomposition evaluation harness (protocol parsing, slice construction, codec and adversarial pairing, speaker-level bootstrap, all results tables and figures); DFADD cross-dataset evaluation; control experiments; CPU latency and memory benchmarking; post-feedback experiments; demo video (`demo/`) |
 
 All three share the final report and presentation. We meet weekly to keep splits, seeds, and crop logic identical across runs.
@@ -350,6 +396,8 @@ eval/          # evaluation harness: slices, codec/adversarial pairing, bootstra
                #   diagnosis to fix, encoder comparison, layer probes)
 demo/          # live detector run and demo-clip picker for the presentation video
 results/       # every table, score file and figure behind the numbers in this README
+paper/         # final report: LaTeX source, refs.bib, figures, make_assets.py, main.pdf
+data/          # fresh TTS test set: generation notebooks, protocol, settings (audio stays on Drive)
 LITERATURE_SURVEY.md, AI_CRITIQUE.md
 ```
 

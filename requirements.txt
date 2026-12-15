@@ -1,0 +1,11 @@
+# Tested in Google Colab (Python 3.10+, CUDA T4) and locally on CPU for analysis scripts.
+# System tool also needed for the C07 mitigation: ffmpeg (apt-get install ffmpeg).
+numpy>=1.24
+pandas>=2.0
+scipy>=1.10
+scikit-learn>=1.3
+matplotlib>=3.7
+soundfile>=0.12
+torch>=2.1
+torchaudio>=2.1
+transformers>=4.40   # XLS-R, WavLM and Encodec (facebook/encodec_24khz)

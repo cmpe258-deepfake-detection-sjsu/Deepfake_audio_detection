@@ -4,7 +4,7 @@
 
 This survey positions the project against recent work in speech deepfake detection, self-supervised representations, generalization under distribution shift, adversarial attacks on countermeasures, and shortcut learning. AASIST is included as the foundational baseline even though it predates the required recent-paper window.
 
-*Entries 1-9 were written for the original proposal and are unchanged. Entries 10-14 were added after the project was refocused on shift decomposition over ASVspoof 5, and cover the areas that refocus made load-bearing: generalization decomposition, shortcut learning, the adversarial attacks in the ASVspoof 5 evaluation set, and codec robustness.*
+*Entries 1-9 were written for the original proposal and are unchanged. Author lists and venues of entries 10-12 were corrected against the ISCA archive and arXiv in December 2026. Entries 10-14 were added after the project was refocused on shift decomposition over ASVspoof 5, and cover the areas that refocus made load-bearing: generalization decomposition, shortcut learning, the adversarial attacks in the ASVspoof 5 evaluation set, and codec robustness.*
 
 ## Foundational Baseline
 
@@ -110,19 +110,19 @@ PV-VASM proposes a probabilistic framework (built on concentration inequalities)
 
 ---
 
-### 10. Müller, Czempin, Dieckmann, Froghyar & Böttinger, "Harder or Different? Understanding Generalization of Audio Deepfake Detection," 2024 (arXiv:2406.03512)
+### 10. Müller, Evans, Tak, Sperl & Böttinger, "Harder or Different? Understanding Generalization of Audio Deepfake Detection," Interspeech 2024 (arXiv:2406.03512)
 
-Splits the in-domain/out-of-domain performance gap into a **hardness** component (the new data is intrinsically harder) and a **difference** component (the model fails to transfer), across four detectors trained on ASVspoof 2019 LA and tested on ASVspoof 2021 LA/DF, truncated audio and In-the-Wild. Finds that difference dominates for unseen attacks and for telephony/compression, and that SSL-based models show smaller gaps, which the authors tentatively attribute to less training-specific features.
+Splits the in-domain/out-of-domain performance gap into a **hardness** component (the new data is intrinsically harder) and a **difference** component (the detector's cues do not transfer), using four detection models trained and tested on ASVspoof 2019 and 2021. Finds that the hardness component is small and the gap is mostly difference; on ASVspoof 2021 LA, which adds compression and telephony channels, both components contribute.
 
 **Relevance:** this is the closest prior work to our framing. It decomposes generalization failure rather than reporting a pooled number, and it compares SSL against specialised architectures.
 
-**Difference from our approach:** the split is hardness versus difference, not *by cause*. The paper does not separate unseen generator from codec from adversarial post-processing, does not use ASVspoof 5 (where those three are labelled on one evaluation set), and does not pair coded audio with its own uncoded original. Its SSL observation is explicitly described as preliminary.
+**Difference from our approach:** the split is hardness versus difference, not *by cause*. The paper does not separate unseen generator from codec from adversarial post-processing, does not use ASVspoof 5 (where those three are labelled on one evaluation set), and does not pair coded audio with its own uncoded original.
 
 **Implication:** we must not claim that decomposing the generalization gap is new. Our contribution is the per-cause decomposition on a benchmark that labels all three shifts, with utterance-level pairing and speaker-level intervals, and the mechanism we identify for *why* one architecture fails.
 
 ---
 
-### 11. Müller, Dieckmann, Czempin, Canals, Böttinger & Williams, "Speech is Silver, Silence is Golden: What do ASVspoof-trained Models Really Learn?," Interspeech 2021 (arXiv:2106.12914)
+### 11. Müller, Dieckmann, Czempin, Canals, Böttinger & Williams, "Speech is Silver, Silence is Golden: What do ASVspoof-trained Models Really Learn?," ASVspoof 2021 Workshop (arXiv:2106.12914)
 
 Shows that models trained on ASVspoof rely heavily on the **leading and trailing silence** of an utterance rather than on the speech itself, to the point that detection performance can largely be reproduced from non-speech regions alone.
 
@@ -132,7 +132,7 @@ Shows that models trained on ASVspoof rely heavily on the **leading and trailing
 
 ---
 
-### 12. Panariello, Todisco & Evans, "Malafide: a novel adversarial convolutive noise attack against deepfake and spoofing detection systems," Interspeech 2023 (arXiv:2306.07655)
+### 12. Panariello, Ge, Tak, Todisco & Evans, "Malafide: a novel adversarial convolutive noise attack against deepfake and spoofing detection systems," Interspeech 2023 (arXiv:2306.07655)
 
 Introduces a convolutive noise filter optimised to defeat a specific spoofing countermeasure while leaving the attacked utterance's speaker characteristics intact.
 

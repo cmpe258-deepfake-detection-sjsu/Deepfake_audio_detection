@@ -1,0 +1,11 @@
+comparison,test,delta_pts,lo,hi,unit,n_units
+WavLM minus XLS-R (clean-only heads),eval uncoded,4.04,3.17,4.8,speaker,730
+WavLM minus XLS-R (clean-only heads),eval C07,-3.36,-4.4,-2.34,speaker,730
+WavLM minus XLS-R (clean-only heads),DFADD,0.12,-0.58,0.99,filename,3755
+WavLM minus XLS-R (clean-only heads),F5-TTS,31.0,24.83,36.0,speaker,20
+aug MP3 only minus baseline,eval uncoded,-0.12,-0.31,0.08,speaker,730
+aug Encodec only minus baseline,eval uncoded,10.12,9.15,11.26,speaker,730
+aug MP3+Encodec minus baseline,eval uncoded,9.8,8.8,10.91,speaker,730
+aug MP3 only minus baseline,eval C07,0.0,-0.24,0.21,speaker,730
+aug Encodec only minus baseline,eval C07,1.76,0.81,2.94,speaker,730
+aug MP3+Encodec minus baseline,eval C07,1.88,0.87,2.98,speaker,730
