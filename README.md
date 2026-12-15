@@ -407,7 +407,7 @@ Audio, features and model checkpoints are not in the repo (size and licences); t
 
 - Train, dev, and eval partitions follow the official ASVspoof 5 Track 1 protocol and are never mixed.
 - The held-out speaker split is created once (seed 258) and reused by everyone.
-- Calibration and thresholds are fitted only on dev and frozen before any evaluation-set scoring.
+- Thresholds are fitted only on dev and frozen before any evaluation-set scoring. The one exception is the recalibration experiment (Table VII), which uses held-out genuine clips from the target condition; those clips are excluded from the split they calibrate.
 - Score files use the official format (`filename`, `cm-score` = bona fide logit, higher means more likely real) and are scored with the official evaluation package.
 - Generator and attack slices are computed on uncoded examples only (`CODEC == '-'`), against the uncoded bona fide pool. Pooling codec conditions into an attack slice mixes codec shift into a number meant to isolate generator shift.
 - Every reported number maps to a script, a score-file version, a checkpoint identifier and a configuration. The same speaker bootstrap draws are used across systems and paired conditions.
