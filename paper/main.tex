@@ -47,7 +47,7 @@ Text-to-speech (TTS) and voice-conversion systems can now clone a voice from a f
 
 Most work still reports one EER per condition. EER picks a new threshold for every test set, so it measures only whether the detector \emph{ranks} real speech above fakes. A deployed detector does not get to re-pick its threshold, and the user experiences two different errors: real voices rejected, or fakes accepted. A pooled EER cannot say which one is happening, and that matters for the fix. If the ranking survives a shift and only the threshold is wrong, a few genuine reference clips can recalibrate the detector. If the ranking itself breaks, a new threshold can only move errors from one class to the other, and the features must change.
 
-\textbf{Research goal.} We turn this distinction into a diagnostic rule and test it: for each shift, measure (i)~whether the ranking survives (EER) and (ii)~which class fails at a threshold fixed before testing; then check that recalibration helps only in the first case and representation changes only in the second.
+\textbf{Research goal.} We turn this distinction into a diagnostic rule and test it: for each shift, measure (i)~whether the ranking survives (EER) and (ii)~which class fails at a threshold fixed before testing; then test whether recalibration alone is enough or whether the representation must also change.
 
 \textbf{Contributions.}
 \begin{itemize}
@@ -328,7 +328,7 @@ The layer-12 probe ranks compressed speech better, but at the dev threshold it s
 
 \begin{table}[t]
 \centering
-\caption{Diagnosis-guided fix. Real rejected / fakes accepted (\%) and HTER at the dev threshold, on test speakers only, mean over 100 calibration splits. Recalibration uses $N{=}25$ genuine clips from the condition and no fakes. EER is unchanged by recalibration.}
+\caption{Diagnosis-guided fix. Real rejected / fakes accepted (\%) and HTER at the dev threshold on held-out test data, mean over 100 calibration splits (speaker-disjoint; by file for DFADD, which has two speakers). EER uses all files. Recalibration uses $N{=}25$ genuine clips from the condition and no fakes. EER is unchanged by recalibration.}
 \label{tab:twostage}
 \setlength{\tabcolsep}{2.4pt}
 \begin{tabular}{llccccc}
@@ -370,7 +370,7 @@ On one thread of an AMD EPYC 7B12 CPU (median of 30 runs), a 4\,s clip takes 1.0
 \section{Failure Analysis, Negative Results and Limitations}
 \label{sec:fail}
 
-\textbf{What did not work.} (i)~Codec augmentation of a frozen-feature head traded errors without improving separation (Table~\ref{tab:aug}). (ii)~Fusion copied XLS-R and imported AASIST's adversarial weakness. (iii)~Speaker references did not help where the ranking broke (C07, F5-TTS) and hurt AASIST on F5-TTS (fakes accepted 17.5\%$\to$57.0\%). (iv)~Choosing layers on our own coded validation clips failed: every layer scored 3--5\% EER there because those attacks match training, and the chosen layer~21 gave 26.8\% EER on C07, so selection had to use dev attacks unseen in training. (v)~A better layer alone did not lower errors at the dev threshold (C07 HTER 26.4\%$\to$25.4\%); it only pays off once the threshold is recalibrated (Sec.~\ref{sec:twostage}). (vi)~WavLM was below chance on F5-TTS. (vii)~Abstention did not help because errors under shift are confident.
+\textbf{What did not work.} (i)~Codec augmentation of a frozen-feature head traded errors without improving separation (Table~\ref{tab:aug}). (ii)~Fusion copied XLS-R and imported AASIST's adversarial weakness. (iii)~Speaker references did not help where the ranking broke (C07, F5-TTS) and hurt AASIST on F5-TTS (fakes accepted 17.5\%$\to$57.0\%). (iv)~Choosing layers on our own coded validation clips failed: every layer scored 3--5\% EER there because those attacks match training, and the chosen layer~21 gave 26.8\% EER on C07, so selection had to use dev attacks unseen in training. (v)~A better layer alone lowered C07 HTER by only one point at the dev threshold (26.4\%$\to$25.4\%); the larger gain came once the threshold was recalibrated (Sec.~\ref{sec:twostage}). (vi)~WavLM was below chance on F5-TTS. (vii)~Abstention did not help because errors under shift are confident.
 
 \textbf{Why F5-TTS is hard.} XLS-R ranks 90\% of matched pairs correctly but only reaches 21\% EER across pairs, and speaker references barely move it. Since enrolment clips have different sentences from the test clips, a likely explanation is that sentence-level variation in scores is larger than the gap between a real clip and its fake. We have not tested this directly. Recalibrating with genuine LibriTTS clips does not help either (Table~\ref{tab:twostage}): those clips already score like dev real speech (1.0\% rejected), so they carry no signal about the fakes, which are what moved.
 
